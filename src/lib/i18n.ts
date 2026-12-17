@@ -99,8 +99,17 @@ export interface Translations {
   walletSubtitle: string;
   appleWalletLabel: string;
   googleWalletLabel: string;
-  walletStatusReady: string;
+  walletIssueAppleBtn: string;
+  walletIssueGoogleBtn: string;
+  walletIssuing: string;
+  walletStatusConfigured: string;
+  walletStatusNeedsCreds: string;
+  walletStatusLocalPreview: string;
   walletStatusDesc: string;
+  walletIssuedFileToast: string;
+  walletIssuedUrlToast: string;
+  walletMissingVarsLabel: string;
+  walletDownloadJson: string;
   walletPayloadTitle: string;
   walletCopyPayload: string;
   walletEndpointNote: string;
@@ -228,15 +237,24 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     cropApply: 'Apply Photo',
     cancel: 'Cancel',
     walletTitle: 'Apple & Google Wallet',
-    walletSubtitle: 'Structured wallet pass ready for cryptographic signing.',
-    appleWalletLabel: 'Add to Apple Wallet (.pkpass)',
-    googleWalletLabel: 'Add to Google Wallet',
-    walletStatusReady: 'Pass Payload Ready · Signer Endpoint Not Configured',
+    walletSubtitle: 'Connected to /api/wallet/apple & /api/wallet/google serverless signers.',
+    appleWalletLabel: 'Apple Wallet (.pkpass)',
+    googleWalletLabel: 'Google Wallet',
+    walletIssueAppleBtn: 'Add to Apple Wallet (.pkpass)',
+    walletIssueGoogleBtn: 'Save to Google Wallet',
+    walletIssuing: 'Generating signed pass...',
+    walletStatusConfigured: 'Signer Ready · Live Pass Issuance Active',
+    walletStatusNeedsCreds: 'API Route Ready · Add Signing Secrets to Issue',
+    walletStatusLocalPreview: 'Local Vite Mode · Deploy on Vercel (or run vercel dev) for API Signing',
     walletStatusDesc:
-      'Apple .pkpass files require a server-side Apple Developer certificate signature, and Google Wallet requires a signed JWT. Configure VITE_APPLE_WALLET_ENDPOINT or VITE_GOOGLE_WALLET_ENDPOINT to enable one-tap pass issuance.',
-    walletPayloadTitle: 'Generated Pass Structure',
-    walletCopyPayload: 'Copy Payload JSON',
-    walletEndpointNote: 'Client-side preview mode — zero backend required for web sharing.',
+      'Apple .pkpass bundles require Apple Developer Pass Type certificates, and Google Wallet requires a Service Account JWT key. Add the variables below in Vercel Project Settings (see .env.example).',
+    walletIssuedFileToast: 'Signed .pkpass downloaded.',
+    walletIssuedUrlToast: 'Opened Google Wallet save link.',
+    walletMissingVarsLabel: 'Required server environment variables:',
+    walletDownloadJson: 'Download JSON',
+    walletPayloadTitle: 'Pass Payload',
+    walletCopyPayload: 'Copy JSON',
+    walletEndpointNote: 'Signed via /api/wallet/* when server credentials are set.',
     draftsTitle: 'Saved Drafts',
     draftsSubtitle: 'Stored locally in your browser. Zero signup required.',
     draftNamePlaceholder: 'Draft label (e.g. Executive EN)',
@@ -359,15 +377,24 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     cropApply: 'اعتماد الصورة',
     cancel: 'إلغاء',
     walletTitle: 'محفظة Apple و Google',
-    walletSubtitle: 'هيكل بطاقة محفظة رقمية جاهز للتوقيع البرمجي.',
-    appleWalletLabel: 'إضافة إلى Apple Wallet (.pkpass)',
-    googleWalletLabel: 'إضافة إلى Google Wallet',
-    walletStatusReady: 'بيانات البطاقة جاهزة · لم يتم ربط خادم التوقيع بعد',
+    walletSubtitle: 'متصل بنقاط التوقيع البرمجية /api/wallet/apple و /api/wallet/google.',
+    appleWalletLabel: 'Apple Wallet (.pkpass)',
+    googleWalletLabel: 'Google Wallet',
+    walletIssueAppleBtn: 'إضافة إلى Apple Wallet (.pkpass)',
+    walletIssueGoogleBtn: 'حفظ في Google Wallet',
+    walletIssuing: 'جارٍ إنشاء البطاقة الموقعة...',
+    walletStatusConfigured: 'الخادم جاهز · الإصدار المباشر مفعّل',
+    walletStatusNeedsCreds: 'واجهة API جاهزة · أضف مفاتيح التوقيع للتفعيل',
+    walletStatusLocalPreview: 'وضع Vite المحلي · انشر على Vercel أو شغّل vercel dev لتفعيل التوقيع',
     walletStatusDesc:
-      'تتطلب ملفات Apple (.pkpass) توقيع شهادة مطور Apple عبر الخادم، كما تتطلب Google Wallet توقيع JWT. قم بضبط VITE_APPLE_WALLET_ENDPOINT أو VITE_GOOGLE_WALLET_ENDPOINT لتفعيل الإصدار الفوري.',
-    walletPayloadTitle: 'هيكل بيانات المحفظة المُنشأ',
-    walletCopyPayload: 'نسخ بيانات JSON',
-    walletEndpointNote: 'وضع المعاينة المحلي — المشاركة عبر الرابط تعمل دون خادم خلفي.',
+      'تتطلب ملفات Apple (.pkpass) شهادة مطور Apple، كما تتطلب Google Wallet مفتاح حساب خدمة JWT. أضف المتغيرات أدناه في إعدادات Vercel (راجع .env.example).',
+    walletIssuedFileToast: 'تم تنزيل ملف .pkpass الموقع.',
+    walletIssuedUrlToast: 'تم فتح رابط الحفظ في Google Wallet.',
+    walletMissingVarsLabel: 'متغيرات البيئة المطلوبة على الخادم:',
+    walletDownloadJson: 'تنزيل JSON',
+    walletPayloadTitle: 'بيانات البطاقة',
+    walletCopyPayload: 'نسخ JSON',
+    walletEndpointNote: 'يتم التوقيع عبر /api/wallet/* عند ضبط المفاتيح على الخادم.',
     draftsTitle: 'المسودات المحفوظة',
     draftsSubtitle: 'محفوظة محلياً في متصفحك دون الحاجة لتسجيل الدخول.',
     draftNamePlaceholder: 'اسم المسودة (مثال: البطاقة العربية)',

@@ -40,11 +40,31 @@ export interface GoogleWalletGenericObject {
   barcode: { type: 'QR_CODE'; value: string };
 }
 
+export interface WalletSignerStatus {
+  reachable: boolean;
+  configured: boolean;
+  missing: string[];
+}
+
 export interface WalletPassResult {
-  mode: 'issued' | 'preview';
+  status: 'issued_file' | 'issued_url' | 'not_configured' | 'unavailable' | 'error';
   provider: WalletProvider;
   downloadUrl?: string;
+  missing?: string[];
+  errorMessage?: string;
   payload: ApplePassJson | GoogleWalletGenericObject;
+}
+
+export function getWalletEndpoint(provider: WalletProvider): string {
+  const override =
+    provider === 'apple'
+      ? import.meta.env.VITE_APPLE_WALLET_ENDPOINT
+      : import.meta.env.VITE_GOOGLE_WALLET_ENDPOINT;
+
+  if (typeof override === 'string' && override.trim().length > 0) {
+    return override.trim();
+  }
+  return provider === 'apple' ? '/api/wallet/apple' : '/api/wallet/google';
 }
 
 export function buildAppleWalletPassPayload(
@@ -117,8 +137,8 @@ export function buildGoogleWalletObject(
   const hexBackgroundColor = resolveCardPalette(card).colors.primary;
 
   return {
-    id: `monogram.${card.id}`,
-    classId: 'monogram.executive_card_v1',
+    id: `monogram_${card.id}`,
+    classId: 'monogram_executive_v1',
     state: 'ACTIVE',
     cardTitle: {
       defaultValue: {
@@ -153,45 +173,118 @@ export function buildGoogleWalletObject(
   };
 }
 
-/**
- * Wallet integration adapter:
- * When VITE_APPLE_WALLET_ENDPOINT or VITE_GOOGLE_WALLET_ENDPOINT is configured,
- * posts the generated pass payload to the backend signer and returns the signed URL/.pkpass.
- * Otherwise returns a clean client-side preview payload so the UI stays functional without a backend.
- */
-export async function requestWalletPass(
+export async function checkWalletSignerStatus(
+  provider: WalletProvider,
+): Promise<WalletSignerStatus> {
+  const endpoint = getWalletEndpoint(provider);
+  try {
+    const res = await fetch(endpoint, { method: 'GET' });
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      return { reachable: false, configured: false, missing: [] };
+    }
+    const data = (await res.json()) as { configured?: boolean; missing?: string[] };
+    return {
+      reachable: true,
+      configured: Boolean(data.configured),
+      missing: Array.isArray(data.missing) ? data.missing : [],
+    };
+  } catch {
+    return { reachable: false, configured: false, missing: [] };
+  }
+}
+
+export async function issueWalletPass(
   provider: WalletProvider,
   card: BusinessCardData,
   shareUrl: string,
   lang: Language,
 ): Promise<WalletPassResult> {
-  const endpoint =
-    provider === 'apple'
-      ? import.meta.env.VITE_APPLE_WALLET_ENDPOINT
-      : import.meta.env.VITE_GOOGLE_WALLET_ENDPOINT;
-
+  const endpoint = getWalletEndpoint(provider);
   const payload =
     provider === 'apple'
       ? buildAppleWalletPassPayload(card, shareUrl)
       : buildGoogleWalletObject(card, shareUrl, lang);
 
-  if (typeof endpoint === 'string' && endpoint.trim().length > 0) {
+  try {
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ provider, card, shareUrl, payload }),
     });
-    if (response.ok) {
-      const data = (await response.json()) as { url?: string };
-      if (data.url) {
-        return { mode: 'issued', provider, downloadUrl: data.url, payload };
-      }
-    }
-  }
 
-  return {
-    mode: 'preview',
-    provider,
-    payload,
-  };
+    const contentType = response.headers.get('content-type') || '';
+
+    if (response.ok && contentType.includes('application/vnd.apple.pkpass')) {
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const safeName = (card.fullName.trim() || 'monogram-card')
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .toLowerCase();
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${safeName}.pkpass`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      return { status: 'issued_file', provider, payload };
+    }
+
+    if (contentType.includes('application/json')) {
+      const data = (await response.json()) as {
+        url?: string;
+        error?: string;
+        missing?: string[];
+        message?: string;
+      };
+
+      if (response.ok && data.url) {
+        window.open(data.url, '_blank', 'noopener,noreferrer');
+        return { status: 'issued_url', provider, downloadUrl: data.url, payload };
+      }
+
+      if (response.status === 503 && data.error === 'SIGNER_NOT_CONFIGURED') {
+        return {
+          status: 'not_configured',
+          provider,
+          missing: data.missing || [],
+          payload,
+        };
+      }
+
+      return {
+        status: 'error',
+        provider,
+        errorMessage: data.message || data.error || 'Wallet pass issuance failed',
+        payload,
+      };
+    }
+
+    return { status: 'unavailable', provider, payload };
+  } catch {
+    return { status: 'unavailable', provider, payload };
+  }
+}
+
+export function downloadWalletPayloadJson(
+  payload: ApplePassJson | GoogleWalletGenericObject,
+  card: BusinessCardData,
+  provider: WalletProvider,
+): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const safeName = (card.fullName.trim() || 'monogram-card')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .toLowerCase();
+  const a = document.createElement('a');
+  a.href = url;
+  a.download =
+    provider === 'apple' ? `${safeName}.pass.json` : `${safeName}.google-wallet.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
