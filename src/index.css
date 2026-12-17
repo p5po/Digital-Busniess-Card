@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans-en: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display-en: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans-ar: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans-en);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html[dir='rtl'] {
+    font-family: var(--font-sans-ar);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display-en);
+}
+
+html[dir='rtl'] .font-display {
+  font-family: var(--font-sans-ar);
+}
+
+.font-mono-meta {
+  font-family: var(--font-mono);
+}
+
+/* Subtle executive pass micro-texture */
+.pass-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+.pass-grain-light {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+/* Safe-area bottom padding for sticky mobile bars */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
