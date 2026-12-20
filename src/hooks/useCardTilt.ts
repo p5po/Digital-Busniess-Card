@@ -27,6 +27,22 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+function getScreenAngle(): number {
+  if (typeof window === 'undefined') return 0;
+  if (typeof window.screen?.orientation?.angle === 'number') {
+    return window.screen.orientation.angle;
+  }
+  const legacy = (window as Window & { orientation?: number }).orientation;
+  return typeof legacy === 'number' ? legacy : 0;
+}
+
+function isDesktopHoverPointer(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -66,20 +82,21 @@ export interface UseCardTiltResult {
   gyroActive: boolean;
   needsPermissionPrompt: boolean;
   requestMotionPermission: () => Promise<MotionPermissionState>;
+  resetTilt: () => void;
 }
 
 /**
- * Drives subtle, physically damped 3D card tilt and glare using:
- * 1. DeviceOrientationEvent (gamma/beta) on mobile devices with baseline calibration
- *    and explicit iOS requestPermission() trigger.
- * 2. Smooth pointer/hover parallax fallback on desktop or before sensor permission.
- * Updates DOM CSS custom properties directly inside requestAnimationFrame to stay 60fps+
- * with zero per-frame React re-renders.
+ * Drives physically damped 3D card tilt and specular highlight using:
+ * 1. DeviceOrientationEvent (gamma/beta) on mobile devices with neutral baseline
+ *    calibration, gentle drift recentering, and explicit iOS requestPermission() trigger.
+ * 2. Smooth pointer/hover parallax strictly as a desktop fallback when fine hover
+ *    pointers are present and live gyroscope input is inactive.
+ * Writes CSS custom properties directly inside requestAnimationFrame (zero per-frame React renders).
  */
 export function useCardTilt({
   enabled,
-  maxTiltDeg = 7.5,
-  maxShiftPx = 5,
+  maxTiltDeg = 8.5,
+  maxShiftPx = 5.5,
 }: UseCardTiltOptions): UseCardTiltResult {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
@@ -105,12 +122,12 @@ export function useCardTilt({
     (nx: number, ny: number) => {
       const el = cardRef.current;
       if (!el) return;
-      const rx = (-ny * maxTiltDeg).toFixed(3);
-      const ry = (nx * maxTiltDeg).toFixed(3);
+      const rx = clamp(-ny * maxTiltDeg, -maxTiltDeg, maxTiltDeg).toFixed(3);
+      const ry = clamp(nx * maxTiltDeg, -maxTiltDeg, maxTiltDeg).toFixed(3);
       const sx = (nx * maxShiftPx).toFixed(2);
       const sy = (ny * maxShiftPx).toFixed(2);
-      const gx = (50 + nx * 38).toFixed(2);
-      const gy = (50 + ny * 38).toFixed(2);
+      const gx = (50 + nx * 42).toFixed(2);
+      const gy = (50 + ny * 42).toFixed(2);
       const intensity = clamp(Math.hypot(nx, ny), 0, 1);
 
       el.style.setProperty('--tilt-rx', `${rx}deg`);
@@ -119,23 +136,39 @@ export function useCardTilt({
       el.style.setProperty('--tilt-sy', `${sy}px`);
       el.style.setProperty('--glare-x', `${gx}%`);
       el.style.setProperty('--glare-y', `${gy}%`);
-      el.style.setProperty('--glare-opacity', (intensity * 0.22).toFixed(3));
+      el.style.setProperty('--glare-opacity', (0.04 + intensity * 0.96).toFixed(3));
     },
     [maxTiltDeg, maxShiftPx],
   );
 
-  // Reset cleanly when disabled or reduced motion is enabled
+  const resetTilt = useCallback(() => {
+    targetRef.current = { nx: 0, ny: 0 };
+    currentRef.current = { nx: 0, ny: 0 };
+    baselineRef.current = null;
+    const el = cardRef.current;
+    if (el) {
+      el.style.setProperty('--tilt-rx', '0deg');
+      el.style.setProperty('--tilt-ry', '0deg');
+      el.style.setProperty('--tilt-sx', '0px');
+      el.style.setProperty('--tilt-sy', '0px');
+      el.style.setProperty('--glare-x', '50%');
+      el.style.setProperty('--glare-y', '50%');
+      el.style.setProperty('--glare-opacity', '0');
+    }
+  }, []);
+
+  // Reset cleanly when paused or reduced motion is enabled
   useEffect(() => {
     if (!active) {
-      targetRef.current = { nx: 0, ny: 0 };
-      currentRef.current = { nx: 0, ny: 0 };
-      baselineRef.current = null;
       setGyroActive(false);
-      applyVars(0, 0);
+      resetTilt();
+    } else {
+      // Recalibrate neutral holding angle whenever motion is turned back on
+      baselineRef.current = null;
     }
-  }, [active, applyVars]);
+  }, [active, resetTilt]);
 
-  // Spring-damped animation loop (stops automatically when settled? No — continuous light lerp while active)
+  // Smooth spring-damped animation loop (requestAnimationFrame)
   useEffect(() => {
     if (!active) return;
 
@@ -144,7 +177,7 @@ export function useCardTilt({
       if (!alive) return;
       const cur = currentRef.current;
       const tgt = targetRef.current;
-      const easing = 0.14;
+      const easing = 0.13;
       cur.nx += (tgt.nx - cur.nx) * easing;
       cur.ny += (tgt.ny - cur.ny) * easing;
 
@@ -165,7 +198,7 @@ export function useCardTilt({
     };
   }, [active, applyVars]);
 
-  // DeviceOrientation listener (Android/non-iOS immediately; iOS after explicit grant)
+  // Mobile Gyroscope listener (Android attaches automatically; iOS attaches immediately after grant)
   useEffect(() => {
     if (!active) return;
     if (permissionState !== 'granted' && permissionState !== 'not-needed') {
@@ -181,25 +214,38 @@ export function useCardTilt({
       if (event.beta === null || event.gamma === null) return;
       if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
 
-      const beta = event.beta;
-      const gamma = event.gamma;
+      const angle = ((getScreenAngle() % 360) + 360) % 360;
+      let rawGamma = event.gamma;
+      let rawBeta = event.beta;
 
-      if (!baselineRef.current) {
-        baselineRef.current = { beta, gamma };
+      if (angle === 90) {
+        rawGamma = event.beta;
+        rawBeta = -event.gamma;
+      } else if (angle === 270) {
+        rawGamma = -event.beta;
+        rawBeta = event.gamma;
+      } else if (angle === 180) {
+        rawGamma = -event.gamma;
+        rawBeta = -event.beta;
       }
 
-      // Gentle drift recentering so changing posture gradually re-zeros the card
+      if (!baselineRef.current) {
+        baselineRef.current = { beta: rawBeta, gamma: rawGamma };
+      }
+
+      // Very gentle drift recentering so holding the phone tilted stays responsive,
+      // while gradually adapting if the viewer shifts posture.
       const base = baselineRef.current;
-      base.beta += (beta - base.beta) * 0.008;
-      base.gamma += (gamma - base.gamma) * 0.008;
+      base.beta += (rawBeta - base.beta) * 0.002;
+      base.gamma += (rawGamma - base.gamma) * 0.002;
 
-      const deltaGamma = gamma - base.gamma;
-      const deltaBeta = beta - base.beta;
+      const deltaGamma = rawGamma - base.gamma;
+      const deltaBeta = rawBeta - base.beta;
 
-      // Map comfortable ±22° wrist tilt to full normalized range [-1, 1]
+      // Map comfortable ±20° wrist tilt smoothly to [-1, 1] (clamped by maxTiltDeg ±8.5°)
       targetRef.current = {
-        nx: clamp(deltaGamma / 22, -1, 1),
-        ny: clamp(deltaBeta / 22, -1, 1),
+        nx: clamp(deltaGamma / 20, -1, 1),
+        ny: clamp(deltaBeta / 20, -1, 1),
       };
 
       lastGyroAtRef.current = performance.now();
@@ -209,23 +255,30 @@ export function useCardTilt({
       }
     };
 
+    const handleScreenRotate = () => {
+      baselineRef.current = null;
+    };
+
     window.addEventListener('deviceorientation', handleOrientation, { passive: true });
+    window.addEventListener('orientationchange', handleScreenRotate, { passive: true });
     return () => {
       window.removeEventListener('deviceorientation', handleOrientation);
+      window.removeEventListener('orientationchange', handleScreenRotate);
     };
   }, [active, permissionState]);
 
-  // Graceful pointer / hover fallback on desktop (or when gyro isn't delivering live events)
+  // Desktop-only pointer/hover fallback (never overrides touch scrolling or live gyroscope)
   useEffect(() => {
     if (!active) return;
+    if (!isDesktopHoverPointer()) return;
+
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
 
     const onPointerMove = (event: PointerEvent) => {
-      // If live gyroscope readings arrived within the last 1.2s from touch device, defer to gyro
-      if (event.pointerType === 'touch' && performance.now() - lastGyroAtRef.current < 1200) {
-        return;
-      }
+      if (event.pointerType === 'touch') return;
+      if (performance.now() - lastGyroAtRef.current < 1500) return;
+
       const rect = wrapper.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       const relX = (event.clientX - rect.left) / rect.width;
@@ -237,8 +290,7 @@ export function useCardTilt({
     };
 
     const onPointerLeave = () => {
-      // If gyroscope isn't active, gently settle back to flat
-      if (performance.now() - lastGyroAtRef.current > 1200) {
+      if (performance.now() - lastGyroAtRef.current > 1500) {
         targetRef.current = { nx: 0, ny: 0 };
       }
     };
@@ -287,5 +339,6 @@ export function useCardTilt({
     gyroActive,
     needsPermissionPrompt: needsIosMotionPermission() && permissionState === 'idle',
     requestMotionPermission,
+    resetTilt,
   };
 }

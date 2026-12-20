@@ -123,9 +123,11 @@ export const BusinessCardPass: React.FC<BusinessCardPassProps> = ({
           aria-hidden="true"
         />
 
-        {/* Subtle physical sheen following gyroscope or pointer */}
+        {/* Subtle physical sheen following gyroscope or desktop pointer */}
         <div
-          className="card-tilt-glare pointer-events-none absolute inset-0 z-20"
+          className={`card-tilt-glare pointer-events-none absolute inset-0 z-20 ${
+            palette.isLightSurface ? 'card-tilt-glare-light' : 'card-tilt-glare-dark'
+          }`}
           aria-hidden="true"
         />
 

@@ -97,7 +97,11 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
       return;
     }
 
-    onToggleMotion(!motionEnabled);
+    const next = !motionEnabled;
+    if (!next) {
+      tilt.resetTilt();
+    }
+    onToggleMotion(next);
   };
 
   const motionLabel = tilt.prefersReducedMotion
@@ -130,6 +134,21 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
             minimal
             interactive
           />
+
+          {/* Unobtrusive iOS Safari Motion Permission Trigger */}
+          {tilt.needsPermissionPrompt && !tilt.prefersReducedMotion && (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={handleMotionClick}
+                style={quietPillStyle}
+                className="inline-flex items-center gap-1.5 rounded-full border backdrop-blur-md px-3.5 py-1.5 text-xs font-semibold shadow-sm hover:opacity-100 transition-opacity cursor-pointer"
+              >
+                <Move3d className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.motionEnableBtn}</span>
+              </button>
+            </div>
+          )}
         </main>
 
         {/* Discreet auto-contrasted floating presentation controls */}
@@ -147,26 +166,30 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
               <span>{t.minimalExitBtn}</span>
             </button>
 
-            <span
-              style={{ backgroundColor: outer.subtleDivider }}
-              className="h-3.5 w-px"
-              aria-hidden="true"
-            />
+            {!tilt.needsPermissionPrompt && (
+              <>
+                <span
+                  style={{ backgroundColor: outer.subtleDivider }}
+                  className="h-3.5 w-px"
+                  aria-hidden="true"
+                />
 
-            <button
-              type="button"
-              onClick={handleMotionClick}
-              disabled={tilt.prefersReducedMotion}
-              aria-pressed={motionIsActive}
-              aria-label={motionLabel}
-              title={motionLabel}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                tilt.prefersReducedMotion ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-              }`}
-            >
-              <Move3d className={`w-3.5 h-3.5 ${motionIsActive ? '' : 'opacity-60'}`} />
-              <span className="hidden sm:inline">{motionLabel}</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={handleMotionClick}
+                  disabled={tilt.prefersReducedMotion}
+                  aria-pressed={motionIsActive}
+                  aria-label={motionLabel}
+                  title={motionLabel}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                    tilt.prefersReducedMotion ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
+                  <Move3d className={`w-3.5 h-3.5 shrink-0 ${motionIsActive ? '' : 'opacity-60'}`} />
+                  <span className="hidden sm:inline">{motionLabel}</span>
+                </button>
+              </>
+            )}
 
             <span
               style={{ backgroundColor: outer.subtleDivider }}
@@ -203,23 +226,25 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleMotionClick}
-            disabled={tilt.prefersReducedMotion}
-            aria-pressed={motionIsActive}
-            aria-label={motionLabel}
-            title={motionLabel}
-            style={surfaceStyle}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border backdrop-blur-md text-[11px] font-semibold shadow-2xs transition-opacity ${
-              tilt.prefersReducedMotion
-                ? 'opacity-50 cursor-not-allowed'
-                : 'hover:opacity-90 cursor-pointer'
-            }`}
-          >
-            <Move3d className={`w-3.5 h-3.5 ${motionIsActive ? '' : 'opacity-60'}`} />
-            <span className="hidden sm:inline">{motionLabel}</span>
-          </button>
+          {!tilt.needsPermissionPrompt && (
+            <button
+              type="button"
+              onClick={handleMotionClick}
+              disabled={tilt.prefersReducedMotion}
+              aria-pressed={motionIsActive}
+              aria-label={motionLabel}
+              title={motionLabel}
+              style={surfaceStyle}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border backdrop-blur-md text-[11px] font-semibold shadow-2xs transition-opacity ${
+                tilt.prefersReducedMotion
+                  ? 'opacity-50 cursor-not-allowed'
+                  : 'hover:opacity-90 cursor-pointer'
+              }`}
+            >
+              <Move3d className={`w-3.5 h-3.5 ${motionIsActive ? '' : 'opacity-60'}`} />
+              <span className="hidden sm:inline">{motionLabel}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -265,6 +290,21 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
           tiltController={tilt}
           interactive
         />
+
+        {/* Unobtrusive iOS Safari Motion Permission Trigger */}
+        {tilt.needsPermissionPrompt && !tilt.prefersReducedMotion && (
+          <div className="mt-3 flex justify-center">
+            <button
+              type="button"
+              onClick={handleMotionClick}
+              style={surfaceStyle}
+              className="inline-flex items-center gap-1.5 rounded-full border backdrop-blur-md px-3.5 py-1.5 text-xs font-semibold shadow-2xs hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              <Move3d className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.motionEnableBtn}</span>
+            </button>
+          </div>
+        )}
 
         {/* Secondary Recipient Utilities */}
         <div className="mt-4 grid grid-cols-3 gap-2">

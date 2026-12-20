@@ -69,14 +69,28 @@ html[dir='rtl'] .font-display {
 }
 
 .card-tilt-glare {
+  opacity: var(--glare-opacity, 0);
+  transition: opacity 180ms ease;
+}
+
+.card-tilt-glare-dark {
   background: radial-gradient(
     circle at var(--glare-x, 50%) var(--glare-y, 50%),
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.14) 28%,
-    transparent 65%
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 28%,
+    transparent 62%
   );
-  opacity: var(--glare-opacity, 0);
-  mix-blend-mode: soft-light;
+  mix-blend-mode: screen;
+}
+
+.card-tilt-glare-light {
+  background: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.18) 30%,
+    transparent 64%
+  );
+  mix-blend-mode: overlay;
 }
 
 @media (prefers-reduced-motion: reduce) {
