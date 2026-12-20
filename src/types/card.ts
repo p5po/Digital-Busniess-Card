@@ -51,6 +51,7 @@ export interface BusinessCardData {
   avatarShape: AvatarShape;
   theme: CardThemeId;
   customColors?: CustomColors;
+  pageBackground?: string;
   socials: SocialLinks;
   updatedAt: number;
 }

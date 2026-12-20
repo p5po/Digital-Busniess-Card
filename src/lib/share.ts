@@ -8,6 +8,7 @@ import type {
 } from '../types/card';
 import { generatePassId } from './i18n';
 import { isValidThemeId } from './themes';
+import { normalizeHex } from './colors';
 
 interface CompactCardPayload {
   v: 1;
@@ -27,6 +28,7 @@ interface CompactCardPayload {
     s?: string;
     a?: string;
   };
+  bg?: string;
   l?: Language;
   s?: {
     li?: string;
@@ -78,6 +80,9 @@ export function encodeCardToken(
     if (card.customColors.accent) cc.a = card.customColors.accent;
     if (Object.keys(cc).length > 0) payload.cc = cc;
   }
+  if (card.pageBackground) {
+    payload.bg = normalizeHex(card.pageBackground, '#f2f4f7');
+  }
 
   const socials: NonNullable<CompactCardPayload['s']> = {};
   if (card.socials.linkedin.trim()) socials.li = card.socials.linkedin.trim();
@@ -123,6 +128,7 @@ export function decodeCardToken(
       avatarShape: parsed.sh === 'rounded' ? 'rounded' : 'circle',
       theme: isValidThemeId(parsed.th) ? parsed.th : 'classic-dark',
       ...(customColors && Object.keys(customColors).length > 0 ? { customColors } : {}),
+      ...(parsed.bg ? { pageBackground: normalizeHex(parsed.bg, '#f2f4f7') } : {}),
       socials: {
         linkedin: parsed.s?.li || '',
         x: parsed.s?.x || '',
@@ -142,11 +148,15 @@ export function decodeCardToken(
 export function buildShareableCardUrl(
   card: BusinessCardData,
   lang: Language,
-  options?: { maxLength?: number },
+  options?: { maxLength?: number; appLaunch?: boolean; minimal?: boolean },
 ): { url: string; mediaTrimmed: boolean } {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
-  const base = `${origin}${pathname}`;
+  const params = new URLSearchParams();
+  if (options?.appLaunch) params.set('app', '1');
+  if (options?.minimal) params.set('view', 'minimal');
+  const qs = params.toString();
+  const base = `${origin}${pathname}${qs ? `?${qs}` : ''}`;
 
   const tokenWithMedia = encodeCardToken(card, lang, true);
   const fullUrl = `${base}#c=${tokenWithMedia}`;
@@ -158,6 +168,28 @@ export function buildShareableCardUrl(
 
   const tokenNoMedia = encodeCardToken(card, lang, false);
   return { url: `${base}#c=${tokenNoMedia}`, mediaTrimmed: true };
+}
+
+export function readLaunchIntentFromLocation(): {
+  isAppLaunch: boolean;
+  isMinimalRequested: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return { isAppLaunch: false, isMinimalRequested: false };
+  }
+
+  const queryParams = new URLSearchParams(window.location.search);
+  const hash = window.location.hash.replace(/^#/, '');
+  const hashParams = new URLSearchParams(hash);
+
+  const isAppLaunch =
+    queryParams.get('app') === '1' || hashParams.get('app') === '1';
+  const isMinimalRequested =
+    queryParams.get('view') === 'minimal' ||
+    hashParams.get('view') === 'minimal' ||
+    isAppLaunch;
+
+  return { isAppLaunch, isMinimalRequested };
 }
 
 export function readSharedCardFromLocation(): {

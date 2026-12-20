@@ -197,3 +197,73 @@ export function buildAdaptivePalette(triad: CardColorTriad): AdaptiveSurfacePale
     primaryButtonText: accentButtonText,
   };
 }
+
+export interface OuterPagePalette {
+  bg: string;
+  isLight: boolean;
+  text: string;
+  mutedText: string;
+  subtleDivider: string;
+  surfaceBg: string;
+  surfaceHoverBg: string;
+  surfaceBorder: string;
+  surfaceText: string;
+  surfaceMutedText: string;
+  primaryBtnBg: string;
+  primaryBtnText: string;
+  stickyBarBg: string;
+  quietPillBg: string;
+  quietPillBorder: string;
+  quietPillText: string;
+}
+
+/**
+ * Computes WCAG-safe foreground, helper label, button, and bar tokens
+ * for any user-selected outer page background color.
+ */
+export function buildOuterPagePalette(pageBgHex: string): OuterPagePalette {
+  const bg = normalizeHex(pageBgHex, '#f2f4f7');
+  const darkContrast = getContrastRatio(bg, '#0f172a');
+  const lightContrast = getContrastRatio(bg, '#f8fafc');
+  const isLight = darkContrast >= lightContrast;
+
+  if (isLight) {
+    return {
+      bg,
+      isLight: true,
+      text: '#0f172a',
+      mutedText: 'rgba(15, 23, 42, 0.72)',
+      subtleDivider: 'rgba(15, 23, 42, 0.16)',
+      surfaceBg: 'rgba(255, 255, 255, 0.88)',
+      surfaceHoverBg: '#ffffff',
+      surfaceBorder: 'rgba(15, 23, 42, 0.14)',
+      surfaceText: '#0f172a',
+      surfaceMutedText: 'rgba(15, 23, 42, 0.64)',
+      primaryBtnBg: '#0f172a',
+      primaryBtnText: '#ffffff',
+      stickyBarBg: hexWithAlpha(mixHex(bg, '#ffffff', 0.55), 0.86),
+      quietPillBg: 'rgba(255, 255, 255, 0.76)',
+      quietPillBorder: 'rgba(15, 23, 42, 0.14)',
+      quietPillText: '#0f172a',
+    };
+  }
+
+  return {
+    bg,
+    isLight: false,
+    text: '#f8fafc',
+    mutedText: 'rgba(248, 250, 252, 0.78)',
+    subtleDivider: 'rgba(255, 255, 255, 0.22)',
+    surfaceBg: 'rgba(255, 255, 255, 0.11)',
+    surfaceHoverBg: 'rgba(255, 255, 255, 0.18)',
+    surfaceBorder: 'rgba(255, 255, 255, 0.18)',
+    surfaceText: '#f8fafc',
+    surfaceMutedText: 'rgba(248, 250, 252, 0.72)',
+    primaryBtnBg: '#f8fafc',
+    primaryBtnText: '#0f172a',
+    stickyBarBg: hexWithAlpha(mixHex(bg, '#000000', 0.35), 0.82),
+    quietPillBg: 'rgba(15, 23, 42, 0.52)',
+    quietPillBorder: 'rgba(255, 255, 255, 0.20)',
+    quietPillText: '#f8fafc',
+  };
+}

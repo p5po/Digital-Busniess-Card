@@ -45,3 +45,48 @@ html[dir='rtl'] .font-display {
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
+
+/* Safe-area top padding for standalone mobile apps */
+.pt-safe {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+/* Hardware-accelerated 3D card tilt & specular sheen */
+.card-tilt-stage {
+  perspective: 1100px;
+}
+
+.card-tilt-surface {
+  transform: rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: box-shadow 220ms ease, background 200ms ease, border-color 200ms ease;
+}
+
+.card-tilt-layer {
+  transform: translate3d(calc(var(--tilt-sx, 0px) * 0.6), calc(var(--tilt-sy, 0px) * 0.6), 0);
+  will-change: transform;
+}
+
+.card-tilt-glare {
+  background: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.14) 28%,
+    transparent 65%
+  );
+  opacity: var(--glare-opacity, 0);
+  mix-blend-mode: soft-light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-tilt-surface,
+  .card-tilt-layer {
+    transform: none !important;
+    will-change: auto;
+  }
+
+  .card-tilt-glare {
+    opacity: 0 !important;
+  }
+}

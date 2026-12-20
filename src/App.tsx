@@ -4,6 +4,7 @@ import {
   ExternalLink,
   FolderClosed,
   Languages,
+  Move3d,
   Sparkles,
 } from 'lucide-react';
 import type {
@@ -21,17 +22,23 @@ import {
 import {
   loadActiveCard,
   loadDrafts,
+  loadMotionEnabled,
+  loadPinnedAppCard,
   loadSavedLanguage,
   saveActiveCard,
   saveDrafts,
   saveLanguage,
+  saveMotionEnabled,
 } from './lib/storage';
 import {
   buildShareableCardUrl,
   copyToClipboard,
+  readLaunchIntentFromLocation,
   readSharedCardFromLocation,
   triggerNativeShare,
 } from './lib/share';
+import { isStandaloneMode, updateDynamicCardManifest } from './lib/pwa';
+import { resolveOuterPagePalette } from './lib/themes';
 import { validateCard } from './lib/validation';
 import { downloadVCard } from './lib/vcard';
 import { CardBuilderForm } from './components/CardBuilderForm';
@@ -40,6 +47,7 @@ import { ActionToolbar } from './components/ActionToolbar';
 import { QrCodeModal } from './components/QrCodeModal';
 import { WalletModal } from './components/WalletModal';
 import { DraftsModal } from './components/DraftsModal';
+import { InstallAppModal } from './components/InstallAppModal';
 import { PublicCardView } from './components/PublicCardView';
 import { MonogramMark } from './components/SocialIcons';
 
@@ -48,21 +56,46 @@ type MobileTab = 'edit' | 'preview';
 
 export function App() {
   const sharedInitial = useMemo(() => readSharedCardFromLocation(), []);
+  const launchIntent = useMemo(() => readLaunchIntentFromLocation(), []);
+  const standaloneInitial = useMemo(() => isStandaloneMode(), []);
+  const pinnedInitial = useMemo(() => loadPinnedAppCard(), []);
+  const activeInitial = useMemo(() => loadActiveCard(), []);
+
+  const shouldOpenAppCard =
+    Boolean(sharedInitial) ||
+    ((standaloneInitial || launchIntent.isAppLaunch) &&
+      Boolean(pinnedInitial?.card || activeInitial));
 
   const [lang, setLang] = useState<Language>(() => {
     if (sharedInitial?.lang) return sharedInitial.lang;
+    if ((standaloneInitial || launchIntent.isAppLaunch) && pinnedInitial?.lang) {
+      return pinnedInitial.lang;
+    }
     return loadSavedLanguage();
   });
 
   const [mode, setMode] = useState<AppMode>(() =>
-    sharedInitial ? 'public' : 'builder',
+    shouldOpenAppCard ? 'public' : 'builder',
+  );
+  const [minimalMode, setMinimalMode] = useState<boolean>(() =>
+    Boolean(
+      sharedInitial
+        ? launchIntent.isMinimalRequested || standaloneInitial
+        : standaloneInitial || launchIntent.isAppLaunch,
+    ),
+  );
+  const [motionEnabled, setMotionEnabled] = useState<boolean>(() =>
+    loadMotionEnabled(),
   );
   const [isPreviewFromBuilder, setIsPreviewFromBuilder] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>('edit');
 
   const [card, setCard] = useState<BusinessCardData>(() => {
     if (sharedInitial) return sharedInitial.card;
-    return loadActiveCard() ?? createEmptyCard();
+    if ((standaloneInitial || launchIntent.isAppLaunch) && pinnedInitial?.card) {
+      return pinnedInitial.card;
+    }
+    return activeInitial ?? createEmptyCard();
   });
 
   const [drafts, setDrafts] = useState<SavedDraft[]>(() => loadDrafts());
@@ -72,6 +105,7 @@ export function App() {
   const [qrOpen, setQrOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
 
   const [copied, setCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -89,9 +123,11 @@ export function App() {
   useEffect(() => {
     const onHashChange = () => {
       const shared = readSharedCardFromLocation();
+      const nextIntent = readLaunchIntentFromLocation();
       if (shared) {
         setCard(shared.card);
         if (shared.lang) setLang(shared.lang);
+        setMinimalMode(nextIntent.isMinimalRequested || isStandaloneMode());
         setIsPreviewFromBuilder(false);
         setMode('public');
       }
@@ -106,6 +142,16 @@ export function App() {
       saveActiveCard(card);
     }
   }, [card, mode, isPreviewFromBuilder]);
+
+  // Keep dynamic PWA manifest, app title, and theme-color synced to the active card
+  useEffect(() => {
+    updateDynamicCardManifest(card, lang, { isPublicView: mode === 'public' });
+  }, [card, lang, mode]);
+
+  const handleSetMotionEnabled = (next: boolean) => {
+    setMotionEnabled(next);
+    saveMotionEnabled(next);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -187,6 +233,10 @@ export function App() {
     runValidated(() => setWalletOpen(true));
   };
 
+  const handleOpenInstall = () => {
+    runValidated(() => setInstallOpen(true));
+  };
+
   const handleToggleLanguage = () => {
     setLang((prev) => (prev === 'en' ? 'ar' : 'en'));
   };
@@ -226,6 +276,7 @@ export function App() {
       window.history.replaceState(null, '', window.location.pathname);
     }
     setCard((prev) => ({ ...prev, id: generatePassId(), updatedAt: Date.now() }));
+    setMinimalMode(false);
     setIsPreviewFromBuilder(false);
     setMode('builder');
   };
@@ -235,9 +286,12 @@ export function App() {
       window.history.replaceState(null, '', window.location.pathname);
     }
     setCard(loadActiveCard() ?? createEmptyCard());
+    setMinimalMode(false);
     setIsPreviewFromBuilder(false);
     setMode('builder');
   };
+
+  const previewOuter = useMemo(() => resolveOuterPagePalette(card), [card]);
 
   return (
     <>
@@ -247,14 +301,21 @@ export function App() {
           lang={lang}
           shareUrl={shareResult.url}
           isPreviewFromBuilder={isPreviewFromBuilder}
+          minimalMode={minimalMode}
+          motionEnabled={motionEnabled}
           copied={copied}
           onToggleLanguage={handleToggleLanguage}
+          onToggleMinimalMode={() => setMinimalMode((prev) => !prev)}
+          onToggleMotion={handleSetMotionEnabled}
+          onNotify={showToast}
           onSaveContact={handleSaveContact}
           onShare={handleShare}
           onCopyLink={handleCopyLink}
           onOpenQr={handleOpenQr}
           onOpenWallet={handleOpenWallet}
+          onOpenInstall={handleOpenInstall}
           onBackToBuilder={() => {
+            setMinimalMode(false);
             setIsPreviewFromBuilder(false);
             setMode('builder');
           }}
@@ -408,32 +469,60 @@ export function App() {
                 }`}
               >
                 <div className="max-w-[420px] mx-auto space-y-4">
-                  <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center justify-between px-1 gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       {t.livePreviewLabel}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runValidated(() => {
-                          setIsPreviewFromBuilder(true);
-                          setMode('public');
-                        })
-                      }
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 cursor-pointer"
-                    >
-                      <span>{t.publicViewPreviewBtn}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSetMotionEnabled(!motionEnabled)}
+                        aria-pressed={motionEnabled}
+                        title={motionEnabled ? t.motionOnLabel : t.motionOffLabel}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                          motionEnabled
+                            ? 'border-slate-300 bg-white text-slate-800'
+                            : 'border-slate-200 bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        <Move3d className="w-3 h-3" />
+                        <span>{motionEnabled ? t.motionOnLabel : t.motionOffLabel}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runValidated(() => {
+                            setMinimalMode(false);
+                            setIsPreviewFromBuilder(true);
+                            setMode('public');
+                          })
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 cursor-pointer"
+                      >
+                        <span>{t.publicViewPreviewBtn}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <BusinessCardPass
-                    card={card}
-                    lang={lang}
-                    shareUrl={shareResult.url}
-                    onOpenQr={handleOpenQr}
-                    interactive
-                  />
+                  {/* Live backdrop preview matching the user's selected page background */}
+                  <div
+                    style={{
+                      backgroundColor: previewOuter.bg,
+                      borderColor: previewOuter.surfaceBorder,
+                    }}
+                    className="rounded-[30px] border p-3 sm:p-4 transition-colors duration-200"
+                  >
+                    <BusinessCardPass
+                      card={card}
+                      lang={lang}
+                      shareUrl={shareResult.url}
+                      tiltEnabled={motionEnabled}
+                      onOpenQr={handleOpenQr}
+                      interactive
+                    />
+                  </div>
 
                   <ActionToolbar
                     lang={lang}
@@ -443,6 +532,7 @@ export function App() {
                     onCopyLink={handleCopyLink}
                     onOpenQr={handleOpenQr}
                     onOpenWallet={handleOpenWallet}
+                    onOpenInstall={handleOpenInstall}
                   />
                 </div>
               </div>
@@ -466,6 +556,15 @@ export function App() {
         shareUrl={shareResult.url}
         lang={lang}
         onClose={() => setWalletOpen(false)}
+      />
+
+      <InstallAppModal
+        isOpen={installOpen}
+        card={card}
+        lang={lang}
+        isPublicView={mode === 'public'}
+        onClose={() => setInstallOpen(false)}
+        onInstalled={() => showToast(t.installAlreadyInstalled)}
       />
 
       <DraftsModal

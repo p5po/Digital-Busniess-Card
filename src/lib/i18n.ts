@@ -58,6 +58,9 @@ export interface Translations {
   resetColors: string;
   customizedBadge: string;
   quickSwatchesLabel: string;
+  pageBgLabel: string;
+  pageBgHint: string;
+  pageBgReset: string;
   avatarShapeLabel: string;
   avatarCircle: string;
   avatarRounded: string;
@@ -123,6 +126,37 @@ export interface Translations {
   publicCreateOwn: string;
   publicEditCopy: string;
   urlTrimmedNotice: string;
+  minimalModeBtn: string;
+  minimalExitBtn: string;
+  minimalModeHint: string;
+  installAppBtn: string;
+  installTitle: string;
+  installSubtitle: string;
+  installPrimaryAndroid: string;
+  installCardOnlyBadge: string;
+  installAlreadyInstalled: string;
+  installAlreadyInstalledDesc: string;
+  installTabIos: string;
+  installTabAndroid: string;
+  installIosSafariTitle: string;
+  installIosStep1: string;
+  installIosStep2: string;
+  installIosStep3: string;
+  installIosOtherWarning: string;
+  installAndroidManualTitle: string;
+  installAndroidStep1: string;
+  installAndroidStep2: string;
+  installAndroidStep3: string;
+  installDesktopNote: string;
+  installCopyUrlBtn: string;
+  installOpenCardUrlBtn: string;
+  installOpensDirectlyNote: string;
+  motionEnableBtn: string;
+  motionOnLabel: string;
+  motionOffLabel: string;
+  motionReducedLabel: string;
+  motionDeniedToast: string;
+  motionEnabledToast: string;
 }
 
 export const TRANSLATIONS: Record<Language, Translations> = {
@@ -199,6 +233,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     resetColors: 'Reset to preset',
     customizedBadge: 'Custom',
     quickSwatchesLabel: 'Quick swatches',
+    pageBgLabel: 'Page Background',
+    pageBgHint: 'Outer backdrop color in public & Card-Only view. Labels adapt automatically for contrast.',
+    pageBgReset: 'Reset',
     avatarShapeLabel: 'Photo Frame',
     avatarCircle: 'Circular',
     avatarRounded: 'Rounded Square',
@@ -265,6 +302,37 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     publicCreateOwn: 'Create your own card',
     publicEditCopy: 'Edit a copy',
     urlTrimmedNotice: 'Link compressed for sharing',
+    minimalModeBtn: 'Card Only',
+    minimalExitBtn: 'Full View',
+    minimalModeHint: 'Minimal data-only presentation',
+    installAppBtn: 'Add to Home Screen',
+    installTitle: 'Save Card as Home Screen App',
+    installSubtitle: 'Opens straight to this card (not the builder) on iPhone & Android.',
+    installPrimaryAndroid: 'Install Card App',
+    installCardOnlyBadge: 'Card-Only Mode',
+    installAlreadyInstalled: 'Already installed as an app',
+    installAlreadyInstalledDesc: 'This card is running in standalone Home Screen mode.',
+    installTabIos: 'iPhone / iPad (iOS)',
+    installTabAndroid: 'Android',
+    installIosSafariTitle: 'Safari · Add to Home Screen',
+    installIosStep1: 'Tap the Share button at the bottom of Safari.',
+    installIosStep2: 'Scroll down and choose “Add to Home Screen”.',
+    installIosStep3: 'Confirm the card name and tap “Add”.',
+    installIosOtherWarning: 'On iPhone/iPad, Apple only allows Home Screen apps from Safari. Copy this card link and open it in Safari.',
+    installAndroidManualTitle: 'Chrome / Edge · Install App',
+    installAndroidStep1: 'Tap the browser menu (⋮) in the top corner.',
+    installAndroidStep2: 'Choose “Install app” or “Add to Home screen”.',
+    installAndroidStep3: 'Confirm to pin this card directly to your Home Screen.',
+    installDesktopNote: 'You can also install on desktop Chromium browsers or scan/copy the card link onto your phone.',
+    installCopyUrlBtn: 'Copy Card Link',
+    installOpenCardUrlBtn: 'Pin Current Card URL',
+    installOpensDirectlyNote: 'Saved locally & encoded in #c= so launching the icon always opens your card.',
+    motionEnableBtn: 'Enable Tilt',
+    motionOnLabel: 'Tilt On',
+    motionOffLabel: 'Tilt Off',
+    motionReducedLabel: 'Reduced Motion',
+    motionDeniedToast: 'Motion access denied. Pointer tilt remains available on desktop.',
+    motionEnabledToast: '3D gyroscope tilt enabled',
   },
   ar: {
     appName: 'مونوغرام',
@@ -339,6 +407,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     resetColors: 'إعادة للنمط',
     customizedBadge: 'مخصص',
     quickSwatchesLabel: 'ألوان سريعة',
+    pageBgLabel: 'خلفية الصفحة',
+    pageBgHint: 'لون الخلفية الخارجية في العرض العام وعرض البطاقة فقط. تتكيف الألوان تلقائياً للتباين.',
+    pageBgReset: 'إعادة',
     avatarShapeLabel: 'إطار الصورة',
     avatarCircle: 'دائري',
     avatarRounded: 'مربع بحواف دائرية',
@@ -405,6 +476,37 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     publicCreateOwn: 'أنشئ بطاقتك الخاصة',
     publicEditCopy: 'تعديل نسخة',
     urlTrimmedNotice: 'تم ضغط الرابط للمشاركة',
+    minimalModeBtn: 'البطاقة فقط',
+    minimalExitBtn: 'العرض الكامل',
+    minimalModeHint: 'عرض نظيف للبطاقة فقط',
+    installAppBtn: 'إضافة للشاشة الرئيسية',
+    installTitle: 'حفظ البطاقة كتطبيق على الشاشة الرئيسية',
+    installSubtitle: 'يفتح مباشرة على هذه البطاقة (وليس المحرر) على iPhone و Android.',
+    installPrimaryAndroid: 'تثبيت تطبيق البطاقة',
+    installCardOnlyBadge: 'وضع البطاقة فقط',
+    installAlreadyInstalled: 'مثبت كتطبيق بالفعل',
+    installAlreadyInstalledDesc: 'تعمل هذه البطاقة الآن في وضع التطبيق المستقل على الشاشة الرئيسية.',
+    installTabIos: 'iPhone / iPad (iOS)',
+    installTabAndroid: 'Android',
+    installIosSafariTitle: 'Safari · إضافة إلى الشاشة الرئيسية',
+    installIosStep1: 'اضغط على زر المشاركة في أسفل متصفح Safari.',
+    installIosStep2: 'مرّر للأسفل واختر «إضافة إلى الشاشة الرئيسية».',
+    installIosStep3: 'تأكد من اسم البطاقة ثم اضغط «إضافة».',
+    installIosOtherWarning: 'في iPhone/iPad، تسمح Apple بإضافة التطبيقات من متصفح Safari فقط. انسخ رابط البطاقة وافتحه في Safari.',
+    installAndroidManualTitle: 'Chrome / Edge · تثبيت التطبيق',
+    installAndroidStep1: 'اضغط على قائمة المتصفح (⋮) في الزاوية العلوية.',
+    installAndroidStep2: 'اختر «تثبيت التطبيق» أو «الإضافة إلى الشاشة الرئيسية».',
+    installAndroidStep3: 'أكد التثبيت لإظهار أيقونة البطاقة مباشرة على الشاشة الرئيسية.',
+    installDesktopNote: 'يمكنك أيضاً التثبيت على متصفحات سطح المكتب (Chrome / Edge) أو نسخ الرابط وفتحه على هاتفك.',
+    installCopyUrlBtn: 'نسخ رابط البطاقة',
+    installOpenCardUrlBtn: 'تثبيت رابط البطاقة الحالي',
+    installOpensDirectlyNote: 'يتم حفظ البطاقة محلياً وضمن الرابط #c= ليفتح التطبيق دائماً على بطاقتك مباشرة.',
+    motionEnableBtn: 'تفعيل الإمالة',
+    motionOnLabel: 'الإمالة مفعّلة',
+    motionOffLabel: 'الإمالة متوقفة',
+    motionReducedLabel: 'تقليل الحركة',
+    motionDeniedToast: 'تم رفض إذن الحركة. يبقى تأثير المؤشر متاحاً على الحاسوب.',
+    motionEnabledToast: 'تم تفعيل الإمالة ثلاثية الأبعاد',
   },
 };
 

@@ -14,12 +14,16 @@ import {
 } from '../lib/validation';
 import { InstagramIcon, LinkedInIcon, WhatsAppIcon, XIcon } from './SocialIcons';
 import { InlineQrCode } from './InlineQrCode';
+import { useCardTilt, type UseCardTiltResult } from '../hooks/useCardTilt';
 
 interface BusinessCardPassProps {
   card: BusinessCardData;
   lang: Language;
   shareUrl: string;
   interactive?: boolean;
+  minimal?: boolean;
+  tiltEnabled?: boolean;
+  tiltController?: UseCardTiltResult;
   onOpenQr?: () => void;
   onSaveContact?: () => void;
   showInlineSaveCta?: boolean;
@@ -34,10 +38,15 @@ export const BusinessCardPass: React.FC<BusinessCardPassProps> = ({
   lang,
   shareUrl,
   interactive = true,
+  minimal = false,
+  tiltEnabled = true,
+  tiltController,
   onOpenQr,
   onSaveContact,
   showInlineSaveCta = false,
 }) => {
+  const internalTilt = useCardTilt({ enabled: !tiltController && tiltEnabled });
+  const tilt = tiltController ?? internalTilt;
   const palette = resolveCardPalette(card);
   const t = TRANSLATIONS[lang];
 
@@ -97,93 +106,130 @@ export const BusinessCardPass: React.FC<BusinessCardPassProps> = ({
   const initials = getInitials(card.fullName);
 
   return (
-    <article
-      dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      style={{
-        background: palette.cardBackgroundStyle,
-        borderColor: palette.cardBorderColor,
-        boxShadow: palette.cardShadow,
-      }}
-      className="relative w-full overflow-hidden rounded-[26px] border transition-colors duration-200"
-    >
-      {/* Subtle grain overlay on its own layer */}
-      <div
-        className={`pointer-events-none absolute inset-0 ${palette.grainClass}`}
-        aria-hidden="true"
-      />
-
-      {/* Top Executive Accent Line */}
-      <div
-        style={{ background: palette.topAccentStyle }}
-        className="relative z-10 h-[3px] w-full"
-      />
-
-      {/* Pass Header */}
-      <div
-        style={{ borderColor: palette.headerDividerColor }}
-        className="relative z-10 flex items-center justify-between gap-3 px-6 pt-5 pb-4 border-b"
+    <div ref={tilt.wrapperRef} className="card-tilt-stage w-full">
+      <article
+        ref={tilt.cardRef}
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        style={{
+          background: palette.cardBackgroundStyle,
+          borderColor: palette.cardBorderColor,
+          boxShadow: palette.cardShadow,
+        }}
+        className="card-tilt-surface relative w-full overflow-hidden rounded-[26px] border"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          {card.logoDataUrl ? (
+        {/* Subtle grain overlay on its own layer */}
+        <div
+          className={`pointer-events-none absolute inset-0 ${palette.grainClass}`}
+          aria-hidden="true"
+        />
+
+        {/* Subtle physical sheen following gyroscope or pointer */}
+        <div
+          className="card-tilt-glare pointer-events-none absolute inset-0 z-20"
+          aria-hidden="true"
+        />
+
+        {/* Top Executive Accent Line */}
+        <div
+          style={{ background: palette.topAccentStyle }}
+          className="relative z-10 h-[3px] w-full"
+        />
+
+        {/* Pass Header (hidden in clean data-only minimal mode unless company logo/name present) */}
+        {!minimal ? (
+          <div
+            style={{ borderColor: palette.headerDividerColor }}
+            className="relative z-10 flex items-center justify-between gap-3 px-6 pt-5 pb-4 border-b"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              {card.logoDataUrl ? (
+                <div
+                  style={{
+                    backgroundColor: palette.logoBadgeBg,
+                    borderColor: palette.logoBadgeBorder,
+                  }}
+                  className="h-9 max-w-[116px] px-2.5 rounded-lg border flex items-center justify-center overflow-hidden shrink-0"
+                >
+                  <img
+                    src={card.logoDataUrl}
+                    alt={card.companyName || 'Company logo'}
+                    className="max-h-6 w-auto object-contain"
+                  />
+                </div>
+              ) : null}
+              {hasCompany ? (
+                <span
+                  dir="auto"
+                  style={{ color: palette.subHeadingColor }}
+                  className="text-xs font-semibold tracking-[0.06em] uppercase truncate"
+                >
+                  {card.companyName}
+                </span>
+              ) : !card.logoDataUrl ? (
+                <span
+                  style={{ color: palette.mutedColor }}
+                  className="text-[11px] font-medium tracking-[0.12em] uppercase"
+                >
+                  {t.appName}
+                </span>
+              ) : null}
+            </div>
+
+            <span
+              style={{
+                backgroundColor: palette.passBadgeBg,
+                borderColor: palette.passBadgeBorder,
+                color: palette.passBadgeText,
+              }}
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium tracking-[0.08em] uppercase font-mono-meta"
+            >
+              <span
+                style={{ backgroundColor: palette.colors.accent }}
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                aria-hidden="true"
+              />
+              {card.id}
+            </span>
+          </div>
+        ) : card.logoDataUrl || hasCompany ? (
+          <div className="relative z-10 flex items-center gap-3 px-6 pt-5 pb-0">
+            {card.logoDataUrl ? (
+              <div
+                style={{
+                  backgroundColor: palette.logoBadgeBg,
+                  borderColor: palette.logoBadgeBorder,
+                }}
+                className="h-8 max-w-[112px] px-2.5 rounded-lg border flex items-center justify-center overflow-hidden shrink-0"
+              >
+                <img
+                  src={card.logoDataUrl}
+                  alt={card.companyName || 'Company logo'}
+                  className="max-h-5 w-auto object-contain"
+                />
+              </div>
+            ) : null}
+            {hasCompany ? (
+              <span
+                dir="auto"
+                style={{ color: palette.mutedColor }}
+                className="text-[11.5px] font-semibold tracking-[0.06em] uppercase truncate"
+              >
+                {card.companyName}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Main Identity Block */}
+        <div className={`relative z-10 px-6 pb-5 ${minimal && !card.logoDataUrl && !hasCompany ? 'pt-6' : 'pt-5'}`}>
+          <div className="flex items-center gap-4">
             <div
               style={{
-                backgroundColor: palette.logoBadgeBg,
-                borderColor: palette.logoBadgeBorder,
+                backgroundColor: palette.avatarBg,
+                boxShadow: `0 0 0 1.5px ${palette.avatarRingColor}`,
               }}
-              className="h-9 max-w-[116px] px-2.5 rounded-lg border flex items-center justify-center overflow-hidden shrink-0"
+              className={`card-tilt-layer relative w-[76px] h-[76px] shrink-0 overflow-hidden flex items-center justify-center ${avatarRadiusClass}`}
             >
-              <img
-                src={card.logoDataUrl}
-                alt={card.companyName || 'Company logo'}
-                className="max-h-6 w-auto object-contain"
-              />
-            </div>
-          ) : null}
-          {hasCompany ? (
-            <span
-              dir="auto"
-              style={{ color: palette.subHeadingColor }}
-              className="text-xs font-semibold tracking-[0.06em] uppercase truncate"
-            >
-              {card.companyName}
-            </span>
-          ) : !card.logoDataUrl ? (
-            <span
-              style={{ color: palette.mutedColor }}
-              className="text-[11px] font-medium tracking-[0.12em] uppercase"
-            >
-              {t.appName}
-            </span>
-          ) : null}
-        </div>
-
-        <span
-          style={{
-            backgroundColor: palette.passBadgeBg,
-            borderColor: palette.passBadgeBorder,
-            color: palette.passBadgeText,
-          }}
-          className="shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium tracking-[0.08em] uppercase font-mono-meta"
-        >
-          <span
-            style={{ backgroundColor: palette.colors.accent }}
-            className="w-1.5 h-1.5 rounded-full shrink-0"
-            aria-hidden="true"
-          />
-          {card.id}
-        </span>
-      </div>
-
-      {/* Main Identity Block */}
-      <div className="relative z-10 px-6 pt-6 pb-5">
-        <div className="flex items-center gap-4">
-          <div
-            style={{
-              backgroundColor: palette.avatarBg,
-              boxShadow: `0 0 0 1.5px ${palette.avatarRingColor}`,
-            }}
-            className={`relative w-[76px] h-[76px] shrink-0 overflow-hidden flex items-center justify-center ${avatarRadiusClass}`}
-          >
             {card.photoDataUrl ? (
               <img
                 src={card.photoDataUrl}
@@ -226,14 +272,14 @@ export const BusinessCardPass: React.FC<BusinessCardPassProps> = ({
           >
             {card.bio}
           </p>
-        ) : (
+        ) : !minimal ? (
           <p
             style={{ color: palette.mutedColor }}
             className="mt-4 text-[13px] leading-relaxed opacity-65"
           >
             {t.emptyBioHint}
           </p>
-        )}
+        ) : null}
 
         {/* Quick Action Row: Call / Email / WhatsApp */}
         <div className={`mt-5 grid gap-2.5 ${whatsappUrl ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -451,10 +497,11 @@ export const BusinessCardPass: React.FC<BusinessCardPassProps> = ({
               onOpenQr ? 'hover:scale-[1.03] active:scale-[0.98] cursor-pointer' : 'cursor-default'
             }`}
           >
-            <InlineQrCode value={shareUrl} size={74} label={t.qrTitle} />
+            <InlineQrCode value={shareUrl} size={minimal ? 66 : 74} label={t.qrTitle} />
           </button>
         </div>
       </div>
-    </article>
+      </article>
+    </div>
   );
 };

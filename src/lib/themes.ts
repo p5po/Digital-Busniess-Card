@@ -1,5 +1,11 @@
 import type { BusinessCardData, CardColorTriad, CardThemeId } from '../types/card';
-import { buildAdaptivePalette, normalizeHex, type AdaptiveSurfacePalette } from './colors';
+import {
+  buildAdaptivePalette,
+  buildOuterPagePalette,
+  normalizeHex,
+  type AdaptiveSurfacePalette,
+  type OuterPagePalette,
+} from './colors';
 
 export interface CardThemePreset {
   id: CardThemeId;
@@ -117,8 +123,39 @@ export function resolveCardColors(
   };
 }
 
+export const DEFAULT_PAGE_BACKGROUND = '#f2f4f7';
+
+export const PAGE_BACKGROUND_SWATCHES: string[] = [
+  '#f2f4f7',
+  '#ffffff',
+  '#ebe6dd',
+  '#e4ebf3',
+  '#dce8e3',
+  '#0b0d12',
+  '#111827',
+  '#091926',
+  '#061c16',
+  '#241016',
+  '#1d1424',
+  '#1f1712',
+];
+
 export function resolveCardPalette(
   card: Pick<BusinessCardData, 'theme' | 'customColors'>,
 ): AdaptiveSurfacePalette {
   return buildAdaptivePalette(resolveCardColors(card));
+}
+
+export function resolvePageBackground(
+  card: Pick<BusinessCardData, 'pageBackground'>,
+): string {
+  return card.pageBackground
+    ? normalizeHex(card.pageBackground, DEFAULT_PAGE_BACKGROUND)
+    : DEFAULT_PAGE_BACKGROUND;
+}
+
+export function resolveOuterPagePalette(
+  card: Pick<BusinessCardData, 'pageBackground'>,
+): OuterPagePalette {
+  return buildOuterPagePalette(resolvePageBackground(card));
 }

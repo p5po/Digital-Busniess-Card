@@ -25,8 +25,11 @@ import { TRANSLATIONS } from '../lib/i18n';
 import {
   CARD_THEME_ORDER,
   CARD_THEME_PRESETS,
+  DEFAULT_PAGE_BACKGROUND,
+  PAGE_BACKGROUND_SWATCHES,
   QUICK_COLOR_SWATCHES,
   resolveCardColors,
+  resolvePageBackground,
 } from '../lib/themes';
 import { normalizeHex } from '../lib/colors';
 import { compressLogoImage, readFileAsDataUrl } from '../lib/image';
@@ -59,6 +62,8 @@ export const CardBuilderForm: React.FC<CardBuilderFormProps> = ({
   const [activeColorSlot, setActiveColorSlot] = useState<ColorSlot>('primary');
 
   const resolvedColors = resolveCardColors(card);
+  const resolvedPageBg = resolvePageBackground(card);
+  const hasCustomPageBg = Boolean(card.pageBackground);
   const hasCustomColors = Boolean(
     card.customColors &&
       (card.customColors.primary || card.customColors.secondary || card.customColors.accent),
@@ -671,6 +676,80 @@ export const CardBuilderForm: React.FC<CardBuilderFormProps> = ({
                       type="button"
                       onClick={() => setCustomColor(activeColorSlot, swatch)}
                       aria-label={`${activeColorSlot} ${swatch}`}
+                      style={{ backgroundColor: swatch }}
+                      className={`w-6 h-6 rounded-full border transition-transform cursor-pointer hover:scale-110 ${
+                        isCurrent
+                          ? 'border-slate-900 ring-2 ring-slate-900/30 scale-110'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Outer Page Background Color */}
+          <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3.5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-800">
+                    {t.pageBgLabel}
+                  </span>
+                  {hasCustomPageBg && (
+                    <span className="rounded-full bg-slate-900 text-white px-2 py-0.5 text-[10px] font-semibold">
+                      {t.customizedBadge}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">{t.pageBgHint}</p>
+              </div>
+              {hasCustomPageBg && (
+                <button
+                  type="button"
+                  onClick={() => updateField('pageBackground', undefined)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 shrink-0 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>{t.pageBgReset}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                dir="ltr"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5"
+              >
+                <label className="relative w-7 h-7 rounded-lg border border-slate-300 overflow-hidden shrink-0 cursor-pointer">
+                  <input
+                    type="color"
+                    value={resolvedPageBg}
+                    aria-label={t.pageBgLabel}
+                    onChange={(e) =>
+                      updateField(
+                        'pageBackground',
+                        normalizeHex(e.target.value, DEFAULT_PAGE_BACKGROUND),
+                      )
+                    }
+                    className="absolute inset-0 w-10 h-10 -top-1.5 -left-1.5 cursor-pointer border-0 p-0"
+                  />
+                </label>
+                <span className="font-mono-meta text-[11.5px] text-slate-700 uppercase select-all">
+                  {resolvedPageBg}
+                </span>
+              </div>
+
+              <div dir="ltr" className="flex flex-wrap items-center gap-1.5">
+                {PAGE_BACKGROUND_SWATCHES.map((swatch) => {
+                  const isCurrent = resolvedPageBg === swatch;
+                  return (
+                    <button
+                      key={swatch}
+                      type="button"
+                      onClick={() => updateField('pageBackground', swatch)}
+                      aria-label={`${t.pageBgLabel} ${swatch}`}
                       style={{ backgroundColor: swatch }}
                       className={`w-6 h-6 rounded-full border transition-transform cursor-pointer hover:scale-110 ${
                         isCurrent
