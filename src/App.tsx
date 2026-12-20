@@ -16,7 +16,6 @@ import type {
 import {
   createEmptyCard,
   createSampleCard,
-  generatePassId,
   TRANSLATIONS,
 } from './lib/i18n';
 import {
@@ -271,16 +270,6 @@ export function App() {
     saveDrafts(next);
   };
 
-  const handleEditCopyFromPublic = () => {
-    if (window.location.hash || window.location.search) {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-    setCard((prev) => ({ ...prev, id: generatePassId(), updatedAt: Date.now() }));
-    setMinimalMode(false);
-    setIsPreviewFromBuilder(false);
-    setMode('builder');
-  };
-
   const handleCreateNewFromPublic = () => {
     if (window.location.hash || window.location.search) {
       window.history.replaceState(null, '', window.location.pathname);
@@ -289,6 +278,7 @@ export function App() {
     setMinimalMode(false);
     setIsPreviewFromBuilder(false);
     setMode('builder');
+    window.scrollTo(0, 0);
   };
 
   const previewOuter = useMemo(() => resolveOuterPagePalette(card), [card]);
@@ -318,8 +308,8 @@ export function App() {
             setMinimalMode(false);
             setIsPreviewFromBuilder(false);
             setMode('builder');
+            window.scrollTo(0, 0);
           }}
-          onEditCopy={handleEditCopyFromPublic}
           onCreateNew={handleCreateNewFromPublic}
         />
       ) : (

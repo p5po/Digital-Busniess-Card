@@ -40,7 +40,6 @@ interface PublicCardViewProps {
   onOpenWallet: () => void;
   onOpenInstall: () => void;
   onBackToBuilder: () => void;
-  onEditCopy: () => void;
   onCreateNew: () => void;
 }
 
@@ -63,7 +62,6 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
   onOpenWallet,
   onOpenInstall,
   onBackToBuilder,
-  onEditCopy,
   onCreateNew,
 }) => {
   const t = TRANSLATIONS[lang];
@@ -115,14 +113,13 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
   const motionIsActive =
     !tilt.prefersReducedMotion && motionEnabled && !tilt.needsPermissionPrompt;
 
-  // Clean Data-Only / Minimal Presentation Mode:
-  // Full-bleed user-selected page background with ONLY the person's card centered
-  // plus a whisper-quiet floating pill to exit minimal mode, toggle tilt, or switch language.
+  // Clean Data-Only / Minimal Presentation Mode (e.g. installed Home Screen app or preview toggle):
+  // Full-viewport centered pass using the card's page background color.
   if (minimalMode) {
     return (
       <div
         style={{ backgroundColor: outer.bg, color: outer.text }}
-        className="min-h-screen w-full flex flex-col items-center justify-center px-4 pt-safe pb-20 transition-colors duration-200"
+        className="min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 pt-safe pb-24 transition-colors duration-200"
       >
         <main className="w-full max-w-[420px]">
           <BusinessCardPass
@@ -146,6 +143,21 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
               >
                 <Move3d className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.motionEnableBtn}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Very subtle "Make your own" pill when opened externally */}
+          {!isPreviewFromBuilder && (
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={onCreateNew}
+                style={{ color: outer.mutedText }}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium opacity-70 hover:opacity-100 hover:underline underline-offset-4 transition-opacity cursor-pointer"
+              >
+                <Plus className="w-3 h-3 shrink-0" />
+                <span>{t.publicCreateOwn}</span>
               </button>
             </div>
           )}
@@ -211,10 +223,122 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
     );
   }
 
+  // Distraction-free full-view shared card experience (#c= or ?c= scan/link):
+  // Zero builder chrome, top edit headers, draft managers, or "Edit a copy" clutter.
+  if (!isPreviewFromBuilder) {
+    return (
+      <div
+        style={{ backgroundColor: outer.bg, color: outer.text }}
+        className="min-h-[100dvh] w-full flex flex-col transition-colors duration-200"
+      >
+        {/* Minimal corner controls (no header bar or Monogram chrome) */}
+        <div className="w-full max-w-[440px] mx-auto px-4 pt-safe flex items-center justify-end gap-1.5">
+          {!tilt.needsPermissionPrompt && (
+            <button
+              type="button"
+              onClick={handleMotionClick}
+              disabled={tilt.prefersReducedMotion}
+              aria-pressed={motionIsActive}
+              aria-label={motionLabel}
+              title={motionLabel}
+              style={quietPillStyle}
+              className={`inline-flex items-center gap-1 rounded-full border backdrop-blur-md px-2.5 py-1.5 text-[11px] font-semibold opacity-75 hover:opacity-100 transition-opacity ${
+                tilt.prefersReducedMotion ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+              }`}
+            >
+              <Move3d className={`w-3.5 h-3.5 shrink-0 ${motionIsActive ? '' : 'opacity-60'}`} />
+              <span className="hidden sm:inline">{motionLabel}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleLanguage}
+            style={quietPillStyle}
+            className="inline-flex items-center gap-1 rounded-full border backdrop-blur-md px-2.5 py-1.5 text-[11px] font-semibold opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+          >
+            <Languages className="w-3.5 h-3.5 shrink-0" />
+            <span>{t.langToggleLabel}</span>
+          </button>
+        </div>
+
+        {/* Centered Standalone Digital Pass */}
+        <main className="flex-1 w-full max-w-[440px] mx-auto px-4 pt-3 pb-28 flex flex-col items-center justify-center">
+          <div className="w-full">
+            <BusinessCardPass
+              card={card}
+              lang={lang}
+              shareUrl={shareUrl}
+              onOpenQr={onOpenQr}
+              tiltController={tilt}
+              minimal
+              interactive
+            />
+
+            {/* Unobtrusive iOS Safari Motion Permission Trigger */}
+            {tilt.needsPermissionPrompt && !tilt.prefersReducedMotion && (
+              <div className="mt-3 flex justify-center">
+                <button
+                  type="button"
+                  onClick={handleMotionClick}
+                  style={quietPillStyle}
+                  className="inline-flex items-center gap-1.5 rounded-full border backdrop-blur-md px-3.5 py-1.5 text-xs font-semibold shadow-2xs hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  <Move3d className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.motionEnableBtn}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Very subtle, unobtrusive footer CTA */}
+            <footer className="mt-5 flex justify-center">
+              <button
+                type="button"
+                onClick={onCreateNew}
+                style={{
+                  color: outer.mutedText,
+                  borderColor: outer.subtleDivider,
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+              >
+                <Plus className="w-3 h-3 shrink-0" />
+                <span>{t.publicCreateOwn}</span>
+              </button>
+            </footer>
+          </div>
+        </main>
+
+        {/* Prominent Sticky Bottom "Save to Contacts" Bar */}
+        <div
+          style={{
+            backgroundColor: outer.stickyBarBg,
+            borderColor: outer.surfaceBorder,
+          }}
+          className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-md border-t pb-safe pt-3 px-4"
+        >
+          <div className="max-w-[440px] mx-auto">
+            <button
+              type="button"
+              onClick={onSaveContact}
+              style={{
+                backgroundColor: outer.primaryBtnBg,
+                color: outer.primaryBtnText,
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl hover:opacity-92 active:opacity-85 py-3.5 px-5 text-sm font-semibold shadow-md transition-opacity cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>{t.saveContactBtn}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       style={{ backgroundColor: outer.bg, color: outer.text }}
-      className="min-h-screen flex flex-col transition-colors duration-200"
+      className="min-h-[100dvh] flex flex-col transition-colors duration-200"
     >
       {/* Subtle Top Pass Utility Bar with Auto-Contrast */}
       <header className="w-full max-w-[460px] mx-auto px-4 pt-safe pb-2 flex items-center justify-between gap-2">
@@ -354,41 +478,19 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
           <span>{t.installAppBtn}</span>
         </button>
 
-        {/* Creator / Recipient Switch */}
+        {/* Back to Builder (preview mode only) */}
         <div
           style={{ color: outer.mutedText }}
-          className="mt-6 flex items-center justify-center gap-3 text-xs"
+          className="mt-6 flex items-center justify-center text-xs"
         >
-          {isPreviewFromBuilder ? (
-            <button
-              type="button"
-              onClick={onBackToBuilder}
-              className="inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-4 cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>{t.navEdit}</span>
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={onCreateNew}
-                className="inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-4 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t.publicCreateOwn}</span>
-              </button>
-              <span style={{ color: outer.subtleDivider }}>·</span>
-              <button
-                type="button"
-                onClick={onEditCopy}
-                className="inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-4 cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>{t.publicEditCopy}</span>
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={onBackToBuilder}
+            className="inline-flex items-center gap-1.5 font-medium hover:underline underline-offset-4 cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>{t.navEdit}</span>
+          </button>
         </div>
       </main>
 
