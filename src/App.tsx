@@ -105,7 +105,7 @@ export function App() {
     if ((standaloneInitial || launchIntent.isAppLaunch) && pinnedInitial?.card) {
       return pinnedInitial.card;
     }
-    return activeInitial ?? createEmptyCard();
+    return activeInitial ?? createSampleCard(lang);
   });
 
   const [drafts, setDrafts] = useState<SavedDraft[]>(() => loadDrafts());
