@@ -151,6 +151,11 @@ export interface Translations {
   installCopyUrlBtn: string;
   installOpenCardUrlBtn: string;
   installOpensDirectlyNote: string;
+  installIosPermanentBannerTitle: string;
+  installIosPermanentBannerDesc: string;
+  installIosPermanentBannerCta: string;
+  installIosMediaTrimmedNote: string;
+  installIosSavedForeverBadge: string;
   motionEnableBtn: string;
   motionOnLabel: string;
   motionOffLabel: string;
@@ -326,7 +331,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     installDesktopNote: 'You can also install on desktop Chromium browsers or scan/copy the card link onto your phone.',
     installCopyUrlBtn: 'Copy Card Link',
     installOpenCardUrlBtn: 'Pin Current Card URL',
-    installOpensDirectlyNote: 'Saved locally & encoded in #c= so launching the icon always opens your card.',
+    installOpensDirectlyNote: 'Saved permanently on your device via URL payload, offline cache, and persistent local storage until you delete the icon.',
+    installIosPermanentBannerTitle: 'Save this card to your iPhone',
+    installIosPermanentBannerDesc: 'Keep it on your Home Screen permanently (even offline) until you delete it.',
+    installIosPermanentBannerCta: 'Save Now',
+    installIosMediaTrimmedNote: 'Image was large for the link, so text and colors are locked inside the icon URL while media stays cached locally.',
+    installIosSavedForeverBadge: 'Stays until deleted',
     motionEnableBtn: 'Enable Motion',
     motionOnLabel: 'Motion On',
     motionOffLabel: 'Motion Paused',
@@ -500,7 +510,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     installDesktopNote: 'يمكنك أيضاً التثبيت على متصفحات سطح المكتب (Chrome / Edge) أو نسخ الرابط وفتحه على هاتفك.',
     installCopyUrlBtn: 'نسخ رابط البطاقة',
     installOpenCardUrlBtn: 'تثبيت رابط البطاقة الحالي',
-    installOpensDirectlyNote: 'يتم حفظ البطاقة محلياً وضمن الرابط #c= ليفتح التطبيق دائماً على بطاقتك مباشرة.',
+    installOpensDirectlyNote: 'تُحفظ البطاقة بشكل دائم داخل رابط الأيقونة والذاكرة المحلية والكاش وتعمل بدون إنترنت حتى تحذفها بنفسك.',
+    installIosPermanentBannerTitle: 'احفظ البطاقة في جوالك iPhone',
+    installIosPermanentBannerDesc: 'تُحفظ على الشاشة الرئيسية للأبد وتعمل حتى بدون إنترنت لين تحذفها.',
+    installIosPermanentBannerCta: 'احفظها الآن',
+    installIosMediaTrimmedNote: 'حجم الصورة كبير على الرابط، فتم تثبيت النصوص والألوان داخل رابط الأيقونة مع حفظ الصورة محلياً.',
+    installIosSavedForeverBadge: 'تبقى للأبد لين تحذفها',
     motionEnableBtn: 'تفعيل الحركة',
     motionOnLabel: 'الحركة مفعّلة',
     motionOffLabel: 'الحركة متوقفة',

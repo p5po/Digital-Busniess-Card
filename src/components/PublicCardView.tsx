@@ -26,6 +26,7 @@ interface PublicCardViewProps {
   lang: Language;
   shareUrl: string;
   isPreviewFromBuilder: boolean;
+  showIosSaveBanner?: boolean;
   minimalMode: boolean;
   motionEnabled: boolean;
   copied: boolean;
@@ -48,6 +49,7 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
   lang,
   shareUrl,
   isPreviewFromBuilder,
+  showIosSaveBanner = false,
   minimalMode,
   motionEnabled,
   copied,
@@ -406,6 +408,46 @@ export const PublicCardView: React.FC<PublicCardViewProps> = ({
 
       {/* Main Centered Executive Mobile Card */}
       <main className="flex-1 w-full max-w-[460px] mx-auto px-4 pt-2 pb-36">
+        {/* Prominent iPhone Permanent Save Prompt on Preview */}
+        {showIosSaveBanner && (
+          <div
+            style={surfaceStyle}
+            className="mb-3 rounded-2xl border backdrop-blur-md p-3.5 shadow-sm flex items-center gap-3"
+          >
+            <div
+              style={{
+                backgroundColor: outer.primaryBtnBg,
+                color: outer.primaryBtnText,
+              }}
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+            >
+              <Smartphone className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold leading-snug">
+                {t.installIosPermanentBannerTitle}
+              </div>
+              <p
+                style={{ color: outer.mutedText }}
+                className="text-[11px] leading-snug mt-0.5"
+              >
+                {t.installIosPermanentBannerDesc}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenInstall}
+              style={{
+                backgroundColor: outer.primaryBtnBg,
+                color: outer.primaryBtnText,
+              }}
+              className="shrink-0 rounded-xl px-3 py-2 text-[11px] font-semibold hover:opacity-90 active:opacity-85 transition-opacity cursor-pointer"
+            >
+              {t.installIosPermanentBannerCta}
+            </button>
+          </div>
+        )}
+
         <BusinessCardPass
           card={card}
           lang={lang}

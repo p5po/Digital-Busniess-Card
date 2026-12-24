@@ -4,6 +4,8 @@ const ACTIVE_CARD_KEY = 'monogram.activeCard.v1';
 const SAVED_DRAFTS_KEY = 'monogram.savedDrafts.v1';
 const LANGUAGE_KEY = 'monogram.language.v1';
 const PINNED_APP_CARD_KEY = 'monogram.pinnedAppCard.v1';
+const PINNED_CACHE_NAME = 'monogram-pinned-card-v1';
+const PINNED_CACHE_KEY = '/__monogram_pinned_card__.json';
 const MOTION_ENABLED_KEY = 'monogram.motionEnabled.v1';
 
 export interface PinnedAppCard {
@@ -82,16 +84,68 @@ export function loadPinnedAppCard(): PinnedAppCard | null {
   }
 }
 
-export function savePinnedAppCard(card: BusinessCardData, lang: Language): void {
+async function writePinnedCardCache(payload: PinnedAppCard): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
   try {
-    const payload: PinnedAppCard = {
-      card,
-      lang,
-      pinnedAt: Date.now(),
-    };
+    const cache = await window.caches.open(PINNED_CACHE_NAME);
+    const response = new Response(JSON.stringify(payload), {
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'max-age=31536000, immutable',
+      },
+    });
+    await cache.put(PINNED_CACHE_KEY, response);
+  } catch {
+    // ignore Cache API errors in restricted contexts
+  }
+}
+
+export async function loadPinnedAppCardAsync(): Promise<PinnedAppCard | null> {
+  const local = loadPinnedAppCard();
+  if (local) return local;
+
+  if (typeof window === 'undefined' || !('caches' in window)) return null;
+  try {
+    const cache = await window.caches.open(PINNED_CACHE_NAME);
+    const response = await cache.match(PINNED_CACHE_KEY);
+    if (!response) return null;
+    const parsed = (await response.json()) as PinnedAppCard;
+    if (!parsed?.card || typeof parsed.card !== 'object') return null;
+
+    // Re-mirror into localStorage when restored from durable Cache Storage
+    try {
+      localStorage.setItem(PINNED_APP_CARD_KEY, JSON.stringify(parsed));
+    } catch {
+      // ignore quota errors
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function savePinnedAppCard(card: BusinessCardData, lang: Language): void {
+  const payload: PinnedAppCard = {
+    card,
+    lang,
+    pinnedAt: Date.now(),
+  };
+  try {
     localStorage.setItem(PINNED_APP_CARD_KEY, JSON.stringify(payload));
   } catch {
     // ignore quota errors
+  }
+
+  // Persist durably in Cache Storage (exempt from SW shell cleanup and handles larger photos)
+  void writePinnedCardCache(payload);
+
+  // Ask the browser to treat storage as persistent where supported (iOS 15.2+ / Safari / Chromium)
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      void navigator.storage.persist().catch(() => false);
+    }
+  } catch {
+    // ignore
   }
 }
 
@@ -100,6 +154,12 @@ export function clearPinnedAppCard(): void {
     localStorage.removeItem(PINNED_APP_CARD_KEY);
   } catch {
     // ignore
+  }
+  if (typeof window !== 'undefined' && 'caches' in window) {
+    void window.caches
+      .open(PINNED_CACHE_NAME)
+      .then((cache) => cache.delete(PINNED_CACHE_KEY))
+      .catch(() => undefined);
   }
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -13,7 +13,10 @@ import {
 import type { BusinessCardData, Language } from '../types/card';
 import { TRANSLATIONS } from '../lib/i18n';
 import {
+  isIosPlatform,
+  precacheCurrentPageAssets,
   promptNativeInstall,
+  requestPersistentStorage,
   subscribePwaInstallState,
   updateDynamicCardManifest,
   type PwaInstallState,
@@ -52,19 +55,25 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
   const [installing, setInstalling] = useState(false);
   const [pinnedUrlReady, setPinnedUrlReady] = useState(false);
 
-  const appLaunchUrl = React.useMemo(
+  const previousUrlRef = useRef<string | null>(null);
+
+  // Use a higher limit for local Home Screen installation so photos & logos
+  // stay embedded inside the iOS WebClip #c= URL fragment permanently.
+  const appLaunchResult = React.useMemo(
     () =>
       buildShareableCardUrl(card, lang, {
         appLaunch: true,
         minimal: true,
-      }).url,
+        maxLength: 36000,
+      }),
     [card, lang],
   );
+  const appLaunchUrl = appLaunchResult.url;
 
   useEffect(() => {
     return subscribePwaInstallState((state) => {
       setPwaState(state);
-      if (state.platform === 'ios-safari' || state.platform === 'ios-other') {
+      if (isIosPlatform(state.platform)) {
         setActiveTab('ios');
       } else if (state.platform === 'android-chrome') {
         setActiveTab('android');
@@ -72,18 +81,25 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
     });
   }, []);
 
-  // Pin active card locally and update manifest so both Android & iOS launch straight to this card.
-  // Sync the live URL with #c= when in Public View or on iOS (since Safari snapshots location.href).
+  // Pin active card locally + Cache Storage, request persistent storage, precache app assets,
+  // and update manifest/meta tags so both Android & iOS launch straight into this card forever.
+  // Sync the live URL with #c= when in Public View or on iOS (since Safari snapshots location.href),
+  // and restore the builder URL when the sheet closes so normal reloads return to the builder.
   useEffect(() => {
     if (!isOpen) return;
     savePinnedAppCard(card, lang);
+    requestPersistentStorage();
+    precacheCurrentPageAssets();
     updateDynamicCardManifest(card, lang, { isPublicView: true });
 
-    const isIosPlatform =
-      pwaState.platform === 'ios-safari' || pwaState.platform === 'ios-other';
-    if (!isPublicView && !isIosPlatform) {
+    const isIos = isIosPlatform(pwaState.platform);
+    if (!isPublicView && !isIos) {
       setPinnedUrlReady(true);
       return;
+    }
+
+    if (!isPublicView && previousUrlRef.current === null) {
+      previousUrlRef.current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     }
 
     try {
@@ -94,6 +110,19 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
     } catch {
       setPinnedUrlReady(false);
     }
+
+    return () => {
+      if (!isPublicView && previousUrlRef.current !== null) {
+        const restoreTo = previousUrlRef.current;
+        previousUrlRef.current = null;
+        try {
+          window.history.replaceState(null, '', restoreTo);
+        } catch {
+          // ignore
+        }
+        updateDynamicCardManifest(card, lang, { isPublicView: false });
+      }
+    };
   }, [isOpen, card, lang, appLaunchUrl, isPublicView, pwaState.platform]);
 
   if (!isOpen) return null;
@@ -173,7 +202,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
             </div>
             <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-900 text-white px-2.5 py-0.5 text-[10px] font-semibold">
               <CheckCircle2 className="w-3 h-3" />
-              {t.installCardOnlyBadge}
+              {activeTab === 'ios' ? t.installIosSavedForeverBadge : t.installCardOnlyBadge}
             </span>
           </div>
 
@@ -323,6 +352,12 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
                 <span>{copied ? t.copiedToast : t.installCopyUrlBtn}</span>
               </button>
             </>
+          )}
+
+          {appLaunchResult.mediaTrimmed && activeTab === 'ios' && (
+            <p className="text-[11px] leading-relaxed text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {t.installIosMediaTrimmedNote}
+            </p>
           )}
 
           <p className="text-[11px] leading-relaxed text-slate-500 text-center">

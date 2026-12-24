@@ -1,4 +1,5 @@
-const CACHE_NAME = 'monogram-shell-v1';
+const CACHE_NAME = 'monogram-shell-v2';
+const PINNED_CACHE_NAME = 'monogram-pinned-card-v1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -23,9 +24,32 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME && key !== PINNED_CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== 'PRECACHE_URLS' || !Array.isArray(data.urls)) return;
+  const safeUrls = data.urls.filter((item) => typeof item === 'string' && item.startsWith('/'));
+  if (safeUrls.length === 0) return;
+
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.all(
+          safeUrls.map((url) =>
+            cache.match(url).then((existing) => (existing ? undefined : cache.add(url).catch(() => undefined))),
+          ),
+        ),
+      ),
   );
 });
 

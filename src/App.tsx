@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Eraser,
   ExternalLink,
   FolderClosed,
   Languages,
   Move3d,
+  Smartphone,
   Sparkles,
 } from 'lucide-react';
 import type {
@@ -23,11 +24,13 @@ import {
   loadDrafts,
   loadMotionEnabled,
   loadPinnedAppCard,
+  loadPinnedAppCardAsync,
   loadSavedLanguage,
   saveActiveCard,
   saveDrafts,
   saveLanguage,
   saveMotionEnabled,
+  savePinnedAppCard,
 } from './lib/storage';
 import {
   buildShareableCardUrl,
@@ -36,9 +39,17 @@ import {
   readSharedCardFromLocation,
   triggerNativeShare,
 } from './lib/share';
-import { isStandaloneMode, updateDynamicCardManifest } from './lib/pwa';
+import {
+  isIosPlatform,
+  isStandaloneMode,
+  precacheCurrentPageAssets,
+  requestPersistentStorage,
+  subscribePwaInstallState,
+  updateDynamicCardManifest,
+  type PwaInstallState,
+} from './lib/pwa';
 import { resolveOuterPagePalette } from './lib/themes';
-import { validateCard } from './lib/validation';
+import { isCardValid, validateCard } from './lib/validation';
 import { downloadVCard } from './lib/vcard';
 import { CardBuilderForm } from './components/CardBuilderForm';
 import { BusinessCardPass } from './components/BusinessCardPass';
@@ -108,8 +119,71 @@ export function App() {
 
   const [copied, setCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [pwaState, setPwaState] = useState<PwaInstallState>({
+    canPrompt: false,
+    isStandalone: standaloneInitial,
+    isInstalled: standaloneInitial,
+    platform: standaloneInitial ? 'standalone' : 'other',
+  });
+  const iosAutoPromptedRef = useRef<string | null>(null);
 
   const t = TRANSLATIONS[lang];
+  const isIosNotInstalled =
+    isIosPlatform(pwaState.platform) && !pwaState.isStandalone;
+  const cardReady = isCardValid(card, lang);
+
+  // Subscribe to platform/install state
+  useEffect(() => {
+    return subscribePwaInstallState(setPwaState);
+  }, []);
+
+  // Lock card permanently into standalone storage + Cache Storage on first Home Screen launch
+  useEffect(() => {
+    if (!standaloneInitial && !launchIntent.isAppLaunch) return;
+
+    if (sharedInitial) {
+      savePinnedAppCard(sharedInitial.card, sharedInitial.lang ?? lang);
+      requestPersistentStorage();
+      precacheCurrentPageAssets();
+      return;
+    }
+
+    if (!pinnedInitial?.card) {
+      let cancelled = false;
+      void loadPinnedAppCardAsync().then((restored) => {
+        if (cancelled || !restored?.card) return;
+        setCard(restored.card);
+        if (restored.lang) setLang(restored.lang);
+        setMinimalMode(true);
+        setIsPreviewFromBuilder(false);
+        setMode('public');
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    requestPersistentStorage();
+    precacheCurrentPageAssets();
+  }, [standaloneInitial, launchIntent.isAppLaunch, sharedInitial, pinnedInitial, lang]);
+
+  // Automatically inform iPhone users they can save their completed card permanently on Preview
+  useEffect(() => {
+    const inBuilderPreview =
+      (mode === 'builder' && mobileTab === 'preview') ||
+      (mode === 'public' && isPreviewFromBuilder);
+
+    if (!inBuilderPreview || !isIosNotInstalled || !cardReady) return;
+
+    const signature = `${card.id}:${card.fullName.trim()}`;
+    if (iosAutoPromptedRef.current === signature) return;
+    iosAutoPromptedRef.current = signature;
+
+    const timer = window.setTimeout(() => {
+      setInstallOpen(true);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [mode, mobileTab, isPreviewFromBuilder, isIosNotInstalled, cardReady, card.id, card.fullName]);
 
   // Sync HTML dir/lang attributes cleanly for RTL/LTR
   useEffect(() => {
@@ -291,6 +365,7 @@ export function App() {
           lang={lang}
           shareUrl={shareResult.url}
           isPreviewFromBuilder={isPreviewFromBuilder}
+          showIosSaveBanner={isIosNotInstalled && isPreviewFromBuilder && cardReady}
           minimalMode={minimalMode}
           motionEnabled={motionEnabled}
           copied={copied}
@@ -495,6 +570,30 @@ export function App() {
                       </button>
                     </div>
                   </div>
+
+                  {/* Prominent iPhone Save Banner inside Mobile Preview */}
+                  {isIosNotInstalled && cardReady && (
+                    <div className="rounded-2xl border border-slate-900/10 bg-slate-900 text-white p-3.5 shadow-md flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                        <Smartphone className="w-4 h-4 text-white" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold leading-snug">
+                          {t.installIosPermanentBannerTitle}
+                        </div>
+                        <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
+                          {t.installIosPermanentBannerDesc}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleOpenInstall}
+                        className="shrink-0 rounded-xl bg-white text-slate-900 px-3 py-2 text-[11px] font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        {t.installIosPermanentBannerCta}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Live backdrop preview matching the user's selected page background */}
                   <div

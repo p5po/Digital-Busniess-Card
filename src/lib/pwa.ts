@@ -30,7 +30,20 @@ let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let installedInSession = false;
 let initialized = false;
 let currentManifestBlobUrl: string | null = null;
+let detachedManifestLink: HTMLLinkElement | null = null;
 const listeners = new Set<PwaListener>();
+
+export function isIosDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent || '';
+  const platform = window.navigator.platform || '';
+  const maxTouchPoints = window.navigator.maxTouchPoints || 0;
+  return /iPad|iPhone|iPod/i.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1);
+}
+
+export function isIosPlatform(platform: InstallPlatform): boolean {
+  return platform === 'ios-safari' || platform === 'ios-other';
+}
 
 export function isStandaloneMode(): boolean {
   if (typeof window === 'undefined') return false;
@@ -46,11 +59,7 @@ export function detectInstallPlatform(): InstallPlatform {
   if (typeof window === 'undefined') return 'other';
 
   const ua = window.navigator.userAgent || '';
-  const platform = window.navigator.platform || '';
-  const maxTouchPoints = window.navigator.maxTouchPoints || 0;
-
-  const isIOS =
-    /iPad|iPhone|iPod/i.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1);
+  const isIOS = isIosDevice();
 
   if (isIOS) {
     const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
@@ -141,10 +150,69 @@ export function registerServiceWorker(): void {
   if (import.meta.env.DEV) return;
 
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-      // ignore SW registration failure in unsupported/restricted contexts
-    });
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then(() => precacheCurrentPageAssets())
+      .catch(() => {
+        // ignore SW registration failure in unsupported/restricted contexts
+      });
   });
+}
+
+export function precacheCurrentPageAssets(): void {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (import.meta.env.DEV) return;
+
+  try {
+    const urls = new Set<string>(['/', '/index.html', '/icon.svg', '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png']);
+    const origin = window.location.origin;
+
+    document.querySelectorAll<HTMLScriptElement>('script[src]').forEach((el) => {
+      try {
+        const parsed = new URL(el.src, origin);
+        if (parsed.origin === origin) urls.add(`${parsed.pathname}${parsed.search}`);
+      } catch {
+        // ignore invalid src
+      }
+    });
+
+    document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href], link[rel="modulepreload"][href]').forEach((el) => {
+      try {
+        const parsed = new URL(el.href, origin);
+        if (parsed.origin === origin) urls.add(`${parsed.pathname}${parsed.search}`);
+      } catch {
+        // ignore invalid href
+      }
+    });
+
+    const send = (worker: ServiceWorker | null | undefined) => {
+      worker?.postMessage({ type: 'PRECACHE_URLS', urls: Array.from(urls) });
+    };
+
+    if (navigator.serviceWorker.controller) {
+      send(navigator.serviceWorker.controller);
+    } else {
+      navigator.serviceWorker.ready
+        .then((reg) => send(reg.active || reg.waiting || reg.installing))
+        .catch(() => undefined);
+    }
+  } catch {
+    // ignore precache errors
+  }
+}
+
+export function requestPersistentStorage(): void {
+  try {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.storage &&
+      typeof navigator.storage.persist === 'function'
+    ) {
+      void navigator.storage.persist().catch(() => false);
+    }
+  } catch {
+    // ignore
+  }
 }
 
 function ensureMetaTag(name: string): HTMLMetaElement | null {
@@ -181,7 +249,7 @@ export function updateDynamicCardManifest(
 ): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  const manifestLink = document.querySelector<HTMLLinkElement>('link#app-manifest, link[rel="manifest"]');
+  let manifestLink = document.querySelector<HTMLLinkElement>('link#app-manifest, link[rel="manifest"]');
   const hasIdentity = Boolean(card.fullName.trim());
   const pageBg = resolvePageBackground(card);
   const cardColors = resolveCardColors(card);
@@ -195,12 +263,37 @@ export function updateDynamicCardManifest(
   const appleTitle = ensureMetaTag('apple-mobile-web-app-title');
   if (appleTitle) appleTitle.content = appTitle;
 
+  const appleCapable = ensureMetaTag('apple-mobile-web-app-capable');
+  if (appleCapable) appleCapable.content = 'yes';
+
   if (options?.isPublicView) {
     updateDocumentThemeColor(pageBg);
     document.title = hasIdentity ? `${card.fullName.trim()} — Monogram` : 'Monogram — Digital Card';
   } else {
     updateDocumentThemeColor('#0e1116');
     document.title = 'Monogram — Executive Digital Business Card';
+  }
+
+  // On iOS Safari, both blob: manifests and a static manifest start_url ("/?app=1") can strip
+  // the #c=... card fragment when tapping "Add to Home Screen". Detaching the manifest link
+  // while a specific card is active makes iOS fall back to apple-mobile-web-app-* meta tags
+  // and bake the exact window.location.href (including #c=...) permanently into the WebClip.
+  if (isIosDevice() && hasIdentity) {
+    if (currentManifestBlobUrl) {
+      URL.revokeObjectURL(currentManifestBlobUrl);
+      currentManifestBlobUrl = null;
+    }
+    if (manifestLink && manifestLink.parentNode) {
+      detachedManifestLink = manifestLink;
+      manifestLink.parentNode.removeChild(manifestLink);
+    }
+    return;
+  }
+
+  if (!manifestLink && detachedManifestLink) {
+    document.head.appendChild(detachedManifestLink);
+    manifestLink = detachedManifestLink;
+    detachedManifestLink = null;
   }
 
   if (!manifestLink) return;
