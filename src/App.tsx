@@ -132,23 +132,45 @@ export function App() {
     isIosPlatform(pwaState.platform) && !pwaState.isStandalone;
   const cardReady = isCardValid(card, lang);
 
+  // Persist active card payload + #c= share hash under the dedicated launcher key
+  const persistPinnedCard = (targetCard: BusinessCardData, targetLang: Language) => {
+    const { url, mediaTrimmed } = buildShareableCardUrl(targetCard, targetLang, {
+      appLaunch: true,
+      minimal: true,
+      maxLength: 36000,
+    });
+    const hashIndex = url.indexOf('#');
+    const shareHash = hashIndex >= 0 ? url.slice(hashIndex) : undefined;
+    savePinnedAppCard(targetCard, targetLang, { shareHash, mediaTrimmed });
+  };
+
+  // Track original builder URL while previewing so Safari's native Share -> Add to Home Screen
+  // captures the live #c= fragment directly from Preview without leaving stale hash on return.
+  const builderUrlBeforePreviewRef = useRef<string | null>(null);
+  const sharedPinnedRef = useRef<string | null>(null);
+
   // Subscribe to platform/install state
   useEffect(() => {
     return subscribePwaInstallState(setPwaState);
   }, []);
 
-  // Lock card permanently into standalone storage + Cache Storage on first Home Screen launch
+  // Lock card permanently into standalone storage + Cache Storage on first Home Screen launch,
+  // and hydrate full media from Cache Storage if localStorage stored a lightweight trimmed fallback.
   useEffect(() => {
     if (!standaloneInitial && !launchIntent.isAppLaunch) return;
 
     if (sharedInitial) {
-      savePinnedAppCard(sharedInitial.card, sharedInitial.lang ?? lang);
+      const signature = `${sharedInitial.card.id}:${sharedInitial.card.updatedAt}`;
+      if (sharedPinnedRef.current !== signature) {
+        sharedPinnedRef.current = signature;
+        persistPinnedCard(sharedInitial.card, sharedInitial.lang ?? lang);
+      }
       requestPersistentStorage();
       precacheCurrentPageAssets();
       return;
     }
 
-    if (!pinnedInitial?.card) {
+    if (!pinnedInitial?.card || pinnedInitial.mediaTrimmed) {
       let cancelled = false;
       void loadPinnedAppCardAsync().then((restored) => {
         if (cancelled || !restored?.card) return;
@@ -166,6 +188,42 @@ export function App() {
     requestPersistentStorage();
     precacheCurrentPageAssets();
   }, [standaloneInitial, launchIntent.isAppLaunch, sharedInitial, pinnedInitial, lang]);
+
+  // Save finished/previewed card automatically when opening mobile Preview tab with a valid card
+  useEffect(() => {
+    if (mode === 'builder' && mobileTab === 'preview' && cardReady) {
+      persistPinnedCard(card, lang);
+    }
+  }, [mode, mobileTab, cardReady, card, lang]);
+
+  // Sync live URL #c= hash while in full-screen Preview from Builder (for Safari Add to Home Screen)
+  useEffect(() => {
+    if (mode !== 'public' || !isPreviewFromBuilder) return;
+
+    if (builderUrlBeforePreviewRef.current === null) {
+      builderUrlBeforePreviewRef.current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    }
+
+    const { url, mediaTrimmed } = buildShareableCardUrl(card, lang, {
+      appLaunch: true,
+      minimal: true,
+      maxLength: 36000,
+    });
+    const hashIndex = url.indexOf('#');
+    const shareHash = hashIndex >= 0 ? url.slice(hashIndex) : undefined;
+    savePinnedAppCard(card, lang, { shareHash, mediaTrimmed });
+
+    try {
+      const target = new URL(url);
+      window.history.replaceState(
+        null,
+        '',
+        `${target.pathname}${target.search}${target.hash}`,
+      );
+    } catch {
+      // ignore invalid URL
+    }
+  }, [mode, isPreviewFromBuilder, card, lang]);
 
   // Automatically inform iPhone users they can save their completed card permanently on Preview
   useEffect(() => {
@@ -250,6 +308,8 @@ export function App() {
     }
     setErrors({});
     setShowValidationBanner(false);
+    // Any finished/previewed valid card becomes the active card launched from the Home Screen
+    persistPinnedCard(card, lang);
     action();
   };
 
@@ -345,6 +405,7 @@ export function App() {
   };
 
   const handleCreateNewFromPublic = () => {
+    builderUrlBeforePreviewRef.current = null;
     if (window.location.hash || window.location.search) {
       window.history.replaceState(null, '', window.location.pathname);
     }
@@ -380,6 +441,15 @@ export function App() {
           onOpenWallet={handleOpenWallet}
           onOpenInstall={handleOpenInstall}
           onBackToBuilder={() => {
+            if (builderUrlBeforePreviewRef.current !== null) {
+              const restoreTo = builderUrlBeforePreviewRef.current;
+              builderUrlBeforePreviewRef.current = null;
+              try {
+                window.history.replaceState(null, '', restoreTo);
+              } catch {
+                // ignore
+              }
+            }
             setMinimalMode(false);
             setIsPreviewFromBuilder(false);
             setMode('builder');

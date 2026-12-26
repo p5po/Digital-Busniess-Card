@@ -1,4 +1,4 @@
-const CACHE_NAME = 'monogram-shell-v2';
+const CACHE_NAME = 'monogram-shell-v3';
 const PINNED_CACHE_NAME = 'monogram-pinned-card-v1';
 const SHELL_ASSETS = [
   '/',
@@ -7,6 +7,7 @@ const SHELL_ASSETS = [
   '/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
 ];
 

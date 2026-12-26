@@ -323,6 +323,9 @@ export function updateDynamicCardManifest(
       (lang === 'ar'
         ? 'بطاقة أعمال رقمية مستقلة مع حفظ جهة الاتصال ورمز QR.'
         : 'Standalone digital business card with one-tap contact saving and QR code.'),
+    lang,
+    dir: lang === 'ar' ? 'rtl' : 'ltr',
+    categories: ['business', 'productivity'],
     start_url: appUrlResult.url,
     scope: `${origin}/`,
     display: 'standalone',

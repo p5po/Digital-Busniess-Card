@@ -87,7 +87,12 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
   // and restore the builder URL when the sheet closes so normal reloads return to the builder.
   useEffect(() => {
     if (!isOpen) return;
-    savePinnedAppCard(card, lang);
+    const hashIndex = appLaunchUrl.indexOf('#');
+    const shareHash = hashIndex >= 0 ? appLaunchUrl.slice(hashIndex) : undefined;
+    savePinnedAppCard(card, lang, {
+      shareHash,
+      mediaTrimmed: appLaunchResult.mediaTrimmed,
+    });
     requestPersistentStorage();
     precacheCurrentPageAssets();
     updateDynamicCardManifest(card, lang, { isPublicView: true });
@@ -123,7 +128,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
         updateDynamicCardManifest(card, lang, { isPublicView: false });
       }
     };
-  }, [isOpen, card, lang, appLaunchUrl, isPublicView, pwaState.platform]);
+  }, [isOpen, card, lang, appLaunchUrl, appLaunchResult.mediaTrimmed, isPublicView, pwaState.platform]);
 
   if (!isOpen) return null;
 
@@ -289,12 +294,6 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
                         <PlusSquare className="w-4 h-4 text-slate-700 shrink-0" />
                         <span>{t.installIosStep2}</span>
                       </div>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-900 font-semibold flex items-center justify-center shrink-0">
-                        3
-                      </span>
-                      <div className="pt-0.5 leading-relaxed">{t.installIosStep3}</div>
                     </li>
                   </ol>
                 </div>

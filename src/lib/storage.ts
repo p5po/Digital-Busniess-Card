@@ -1,4 +1,5 @@
 import type { BusinessCardData, Language, SavedDraft } from '../types/card';
+import { encodeCardToken } from './share';
 
 const ACTIVE_CARD_KEY = 'monogram.activeCard.v1';
 const SAVED_DRAFTS_KEY = 'monogram.savedDrafts.v1';
@@ -7,11 +8,49 @@ const PINNED_APP_CARD_KEY = 'monogram.pinnedAppCard.v1';
 const PINNED_CACHE_NAME = 'monogram-pinned-card-v1';
 const PINNED_CACHE_KEY = '/__monogram_pinned_card__.json';
 const MOTION_ENABLED_KEY = 'monogram.motionEnabled.v1';
+// Keep localStorage well below the ~5MB quota so text, custom colors, background, and #c= hash always persist.
+const MAX_LOCALSTORAGE_MEDIA_CHARS = 180_000;
+const MAX_SHARE_HASH_CHARS = 36_000;
 
 export interface PinnedAppCard {
   card: BusinessCardData;
   lang: Language;
   pinnedAt: number;
+  shareHash?: string;
+  mediaTrimmed?: boolean;
+}
+
+export interface SavePinnedCardOptions {
+  shareHash?: string;
+  mediaTrimmed?: boolean;
+}
+
+function buildCompactShareHash(
+  card: BusinessCardData,
+  lang: Language,
+): { shareHash: string; mediaTrimmed: boolean } {
+  const withMedia = `#c=${encodeCardToken(card, lang, true)}`;
+  if (withMedia.length <= MAX_SHARE_HASH_CHARS) {
+    return { shareHash: withMedia, mediaTrimmed: false };
+  }
+  return {
+    shareHash: `#c=${encodeCardToken(card, lang, false)}`,
+    mediaTrimmed: true,
+  };
+}
+
+function stripOversizedMedia(card: BusinessCardData): BusinessCardData {
+  return {
+    ...card,
+    photoDataUrl: '',
+    logoDataUrl: '',
+  };
+}
+
+function isMediaSmallEnoughForLocalStorage(card: BusinessCardData): boolean {
+  const totalMediaChars =
+    (card.photoDataUrl?.length ?? 0) + (card.logoDataUrl?.length ?? 0);
+  return totalMediaChars <= MAX_LOCALSTORAGE_MEDIA_CHARS;
 }
 
 export function loadSavedLanguage(): Language {
@@ -102,42 +141,88 @@ async function writePinnedCardCache(payload: PinnedAppCard): Promise<void> {
 
 export async function loadPinnedAppCardAsync(): Promise<PinnedAppCard | null> {
   const local = loadPinnedAppCard();
-  if (local) return local;
 
-  if (typeof window === 'undefined' || !('caches' in window)) return null;
-  try {
-    const cache = await window.caches.open(PINNED_CACHE_NAME);
-    const response = await cache.match(PINNED_CACHE_KEY);
-    if (!response) return null;
-    const parsed = (await response.json()) as PinnedAppCard;
-    if (!parsed?.card || typeof parsed.card !== 'object') return null;
-
-    // Re-mirror into localStorage when restored from durable Cache Storage
+  if (typeof window !== 'undefined' && 'caches' in window) {
     try {
-      localStorage.setItem(PINNED_APP_CARD_KEY, JSON.stringify(parsed));
+      const cache = await window.caches.open(PINNED_CACHE_NAME);
+      const response = await cache.match(PINNED_CACHE_KEY);
+      if (response) {
+        const cached = (await response.json()) as PinnedAppCard;
+        if (cached?.card && typeof cached.card === 'object') {
+          // Prefer durable Cache Storage copy when localStorage is empty or had oversized media stripped
+          if (!local || (local.mediaTrimmed && !cached.mediaTrimmed)) {
+            if (!local) {
+              try {
+                const localPayload = isMediaSmallEnoughForLocalStorage(cached.card)
+                  ? cached
+                  : { ...cached, card: stripOversizedMedia(cached.card), mediaTrimmed: true };
+                localStorage.setItem(PINNED_APP_CARD_KEY, JSON.stringify(localPayload));
+              } catch {
+                // ignore quota errors
+              }
+            }
+            return cached;
+          }
+        }
+      }
     } catch {
-      // ignore quota errors
+      // ignore Cache API errors
     }
-    return parsed;
-  } catch {
-    return null;
   }
+
+  return local;
 }
 
-export function savePinnedAppCard(card: BusinessCardData, lang: Language): void {
-  const payload: PinnedAppCard = {
+export function savePinnedAppCard(
+  card: BusinessCardData,
+  lang: Language,
+  options?: SavePinnedCardOptions,
+): void {
+  const computed = options?.shareHash
+    ? {
+        shareHash: options.shareHash,
+        mediaTrimmed: Boolean(options.mediaTrimmed),
+      }
+    : buildCompactShareHash(card, lang);
+
+  // Full payload (including photo/logo, customColors, pageBackground, and #c= share hash)
+  const fullPayload: PinnedAppCard = {
     card,
     lang,
     pinnedAt: Date.now(),
+    shareHash: computed.shareHash,
+    mediaTrimmed: false,
   };
+
+  // Write localStorage safely: keep media when small enough, otherwise store full card metadata
+  // (1-3 custom colors, page background, socials, lang, and #c= share hash) without overflowing quota.
+  const canKeepMediaInLocal = isMediaSmallEnoughForLocalStorage(card);
+  const preferredLocalPayload: PinnedAppCard = canKeepMediaInLocal
+    ? fullPayload
+    : {
+        ...fullPayload,
+        card: stripOversizedMedia(card),
+        mediaTrimmed: true,
+      };
+
   try {
-    localStorage.setItem(PINNED_APP_CARD_KEY, JSON.stringify(payload));
+    localStorage.setItem(PINNED_APP_CARD_KEY, JSON.stringify(preferredLocalPayload));
   } catch {
-    // ignore quota errors
+    // Quota fallback: guarantee card data + colors + background + #c= hash persist in localStorage
+    try {
+      const trimmedPayload: PinnedAppCard = {
+        ...fullPayload,
+        card: stripOversizedMedia(card),
+        mediaTrimmed: true,
+      };
+      localStorage.setItem(PINNED_APP_CARD_KEY, JSON.stringify(trimmedPayload));
+    } catch {
+      // ignore storage errors in restricted contexts
+    }
   }
 
   // Persist durably in Cache Storage (exempt from SW shell cleanup and handles larger photos)
-  void writePinnedCardCache(payload);
+  void writePinnedCardCache(fullPayload);
 
   // Ask the browser to treat storage as persistent where supported (iOS 15.2+ / Safari / Chromium)
   try {
